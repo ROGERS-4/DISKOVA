@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">DISKOVA</string>
+    <string name="brand_tagline">Everything worth keeping. One place.</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_media">Media</string>
+    <string name="nav_docs">Documents</string>
+    <string name="nav_vault">Vault</string>
+    <string name="nav_schedule">Schedule</string>
+</resources>
