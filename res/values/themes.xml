@@ -1,0 +1,8 @@
+<resources>
+    <color name="ic_launcher_background">#050505</color>
+    <style name="Theme.Diskova" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:statusBarColor">#050505</item>
+        <item name="android:navigationBarColor">#050505</item>
+    </style>
+</resources>
