@@ -1,7 +1,5 @@
 package com.roytech.diskova.ui.screens
 
-import android.net.Uri
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -22,7 +20,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,17 +34,16 @@ import com.roytech.diskova.services.DownloadWorker
 import com.roytech.diskova.storage.StorageManager
 import com.roytech.diskova.storage.VaultCrypto
 import com.roytech.diskova.ui.components.DiskovaCard
+import com.roytech.diskova.ui.components.DiskovaFooter
 import com.roytech.diskova.ui.theme.BrilliantWhite
 import com.roytech.diskova.ui.theme.MutedWhite
 import com.roytech.diskova.ui.theme.RoyTechRed
-import kotlinx.coroutines.launch
 
 @Composable
 fun SearchStorageScreen(onBack: () -> Unit) {
     val ctx = LocalContext.current
     val repo = remember { (ctx.applicationContext as DiskovaApp).repository }
     val storage = remember { StorageManager(ctx) }
-    val scope = rememberCoroutineScope()
 
     var query by remember { mutableStateOf("") }
     var downloadUrl by remember { mutableStateOf("") }
@@ -71,7 +67,6 @@ fun SearchStorageScreen(onBack: () -> Unit) {
         it.title.lowercase().contains(q) || (it.description ?: "").lowercase().contains(q)
     }
 
-    // Recalculate sizes when refreshTick changes
     val mediaBytes = remember(refreshTick, media.size) { storage.mediaUsedBytes() }
     val docsBytes = remember(refreshTick, docs.size) { storage.docsUsedBytes() }
     val vaultBytes = remember(refreshTick, vault.size) { storage.vaultUsedBytes() }
@@ -160,7 +155,7 @@ fun SearchStorageScreen(onBack: () -> Unit) {
                         refreshTick++
                     }
                 },
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().height(48.dp)
             ) {
                 Text("START DOWNLOAD")
             }
@@ -180,10 +175,13 @@ fun SearchStorageScreen(onBack: () -> Unit) {
         Spacer(Modifier.height(16.dp))
         OutlinedButton(
             onClick = { refreshTick++ },
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth().height(48.dp)
         ) {
             Text("REFRESH STORAGE", color = BrilliantWhite)
         }
+
+        Spacer(Modifier.height(12.dp))
+        DiskovaFooter()
     }
 }
 
