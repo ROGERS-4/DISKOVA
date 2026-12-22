@@ -23,7 +23,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,6 +39,7 @@ import com.roytech.diskova.application.DiskovaApp
 import com.roytech.diskova.data.database.DocumentEntity
 import com.roytech.diskova.storage.StorageManager
 import com.roytech.diskova.ui.components.DiskovaCard
+import com.roytech.diskova.ui.components.DiskovaFooter
 import com.roytech.diskova.ui.components.EmptyState
 import com.roytech.diskova.ui.theme.BrilliantWhite
 import com.roytech.diskova.ui.theme.MutedWhite
@@ -89,11 +89,7 @@ fun DocumentsScreen() {
             return
         }
         try {
-            val uri: Uri = FileProvider.getUriForFile(
-                ctx,
-                "${ctx.packageName}.fileprovider",
-                file
-            )
+            val uri: Uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.fileprovider", file)
             val mime = doc.mimeType
                 ?: MimeTypeMap.getSingleton().getMimeTypeFromExtension(file.extension)
                 ?: "*/*"
@@ -117,7 +113,7 @@ fun DocumentsScreen() {
 
         OutlinedButton(
             onClick = { picker.launch(arrayOf("*/*")) },
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth().height(48.dp)
         ) {
             Text("IMPORT DOCUMENT FROM STORAGE", color = BrilliantWhite)
         }
@@ -126,7 +122,10 @@ fun DocumentsScreen() {
         if (docs.isEmpty()) {
             EmptyState("No documents yet", "Tap IMPORT or share a PDF, DOC, DOCX or TXT into DISKOVA.")
         } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            LazyColumn(
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.weight(1f)
+            ) {
                 items(docs, key = { it.id }) { doc ->
                     DiskovaCard(modifier = Modifier.clickable { openDocument(doc) }) {
                         Row(
@@ -171,5 +170,7 @@ fun DocumentsScreen() {
                 }
             }
         }
+
+        DiskovaFooter()
     }
 }
