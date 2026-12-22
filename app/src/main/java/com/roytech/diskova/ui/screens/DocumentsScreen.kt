@@ -49,7 +49,9 @@ import com.roytech.diskova.application.DiskovaApp
 import com.roytech.diskova.data.database.DocumentEntity
 import com.roytech.diskova.data.database.TagEntity
 import com.roytech.diskova.services.CategoryRules
+import com.roytech.diskova.services.VaultDropHandler
 import com.roytech.diskova.storage.StorageManager
+import com.roytech.diskova.storage.VaultFileCrypto
 import com.roytech.diskova.ui.components.DiskovaCard
 import com.roytech.diskova.ui.components.DiskovaFooter
 import com.roytech.diskova.ui.components.EmptyState
@@ -73,6 +75,7 @@ fun DocumentsScreen() {
     val ctx = LocalContext.current
     val repo = remember { (ctx.applicationContext as DiskovaApp).repository }
     val storage = remember { StorageManager(ctx) }
+    val vaultHandler = remember { VaultDropHandler(ctx, (ctx.applicationContext as DiskovaApp).database, storage) }
     val scope = rememberCoroutineScope()
     val docs by repo.documents.observeAll().collectAsStateWithLifecycle(initialValue = emptyList())
 
@@ -110,12 +113,16 @@ fun DocumentsScreen() {
     }
 
     fun openDocument(doc: DocumentEntity) {
-        val file = File(doc.localPath)
-        if (!file.exists()) return
+        val raw = File(doc.localPath)
+        if (!raw.exists()) return
+        val fileToOpen = if (raw.name.endsWith(".enc")) {
+            VaultFileCrypto.decryptToCache(ctx, raw, raw.name.removeSuffix(".enc"))
+        } else raw
+        if (fileToOpen == null || !fileToOpen.exists()) return
         try {
-            val uri: Uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.fileprovider", file)
+            val uri: Uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.fileprovider", fileToOpen)
             val mime = doc.mimeType
-                ?: MimeTypeMap.getSingleton().getMimeTypeFromExtension(file.extension)
+                ?: MimeTypeMap.getSingleton().getMimeTypeFromExtension(fileToOpen.extension)
                 ?: "*/*"
             val intent = Intent(Intent.ACTION_VIEW).apply {
                 setDataAndType(uri, mime)
@@ -135,9 +142,7 @@ fun DocumentsScreen() {
     }
 
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp)
+        modifier = Modifier.fillMaxSize().padding(16.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -188,12 +193,7 @@ fun DocumentsScreen() {
                     onClick = {
                         scope.launch {
                             val chosen = docs.filter { it.id in selectedIds }
-                            chosen.forEach { doc ->
-                                val newPath = storage.moveFileToVault(doc.localPath)
-                                if (newPath != null) {
-                                    repo.documents.update(doc.copy(localPath = newPath, isVault = true))
-                                }
-                            }
+                            chosen.forEach { doc -> vaultHandler.lockDocumentItem(doc) }
                             selectedIds = emptySet()
                             selectMode = false
                         }
@@ -257,7 +257,6 @@ fun DocumentsScreen() {
                                     modifier = Modifier.padding(end = 8.dp)
                                 )
                             }
-
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(doc.name, color = BrilliantWhite, style = MaterialTheme.typography.titleMedium)
                                 Spacer(Modifier.height(4.dp))
@@ -275,12 +274,9 @@ fun DocumentsScreen() {
                                     )
                                 }
                             }
-
                             if (!selectMode) {
                                 IconButton(onClick = {
-                                    scope.launch {
-                                        repo.documents.update(doc.copy(isFavorite = !doc.isFavorite))
-                                    }
+                                    scope.launch { repo.documents.update(doc.copy(isFavorite = !doc.isFavorite)) }
                                 }) {
                                     Icon(
                                         imageVector = if (doc.isFavorite) Icons.Filled.Star else Icons.Filled.StarBorder,
@@ -288,18 +284,11 @@ fun DocumentsScreen() {
                                         tint = if (doc.isFavorite) RoyTechRed else MutedWhite
                                     )
                                 }
-
                                 IconButton(onClick = {
-                                    scope.launch {
-                                        val newPath = storage.moveFileToVault(doc.localPath)
-                                        if (newPath != null) {
-                                            repo.documents.update(doc.copy(localPath = newPath, isVault = true))
-                                        }
-                                    }
+                                    scope.launch { vaultHandler.lockDocumentItem(doc) }
                                 }) {
                                     Icon(Icons.Filled.Lock, contentDescription = "Lock", tint = MutedWhite)
                                 }
-
                                 IconButton(onClick = {
                                     scope.launch {
                                         try {
@@ -317,7 +306,6 @@ fun DocumentsScreen() {
                 }
             }
         }
-
         DiskovaFooter()
     }
 
