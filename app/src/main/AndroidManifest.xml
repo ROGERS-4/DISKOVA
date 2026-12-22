@@ -36,8 +36,10 @@
             </intent-filter>
         </activity>
 
+        <!-- Normal Share Target: DISKOVA -->
         <activity
             android:name=".ui.screens.ShareReceiverActivity"
+            android:label="DISKOVA"
             android:exported="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar">
             <intent-filter>
@@ -88,6 +90,24 @@
                 <data android:mimeType="text/calendar" />
                 <data android:mimeType="image/*" />
                 <data android:mimeType="video/*" />
+            </intent-filter>
+        </activity>
+
+        <!-- Direct Share Target: DISKOVA Vault (Locked) -->
+        <activity
+            android:name=".ui.screens.ShareToVaultActivity"
+            android:label="DISKOVA Vault (Locked)"
+            android:exported="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="*/*" />
             </intent-filter>
         </activity>
 
