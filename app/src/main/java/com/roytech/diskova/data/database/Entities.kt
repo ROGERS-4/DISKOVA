@@ -13,7 +13,8 @@ data class MediaItemEntity(
     val kind: String,
     val sizeBytes: Long = 0,
     val createdAt: Long,
-    val thumbnailPath: String? = null
+    val thumbnailPath: String? = null,
+    val isVault: Boolean = false
 )
 
 @Entity(tableName = "documents")
@@ -23,7 +24,8 @@ data class DocumentEntity(
     val localPath: String,
     val mimeType: String?,
     val sizeBytes: Long,
-    val createdAt: Long
+    val createdAt: Long,
+    val isVault: Boolean = false
 )
 
 @Entity(tableName = "vault_entries")
