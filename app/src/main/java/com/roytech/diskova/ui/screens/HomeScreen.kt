@@ -9,10 +9,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -34,6 +37,14 @@ fun HomeScreen() {
     val reminders by repo.reminders.observeAll().collectAsStateWithLifecycle(initialValue = emptyList())
     val vaultMedia by repo.media.observeVaultMedia().collectAsStateWithLifecycle(initialValue = emptyList())
     val vaultEntries by repo.vault.observeAll().collectAsStateWithLifecycle(initialValue = emptyList())
+    val vaultDocs by repo.documents.observeVaultDocs().collectAsStateWithLifecycle(initialValue = emptyList())
+
+    var showSearch by remember { mutableStateOf(false) }
+
+    if (showSearch) {
+        SearchStorageScreen(onBack = { showSearch = false })
+        return
+    }
 
     Column(
         modifier = Modifier
@@ -44,20 +55,20 @@ fun HomeScreen() {
             DiskovaLogo(Modifier.size(56.dp))
             Spacer(Modifier.width(12.dp))
             Column {
-                Text(
-                    "DISKOVA",
-                    color = BrilliantWhite,
-                    style = MaterialTheme.typography.headlineMedium
-                )
-                Text(
-                    "Everything worth keeping. One place.",
-                    color = MutedWhite,
-                    style = MaterialTheme.typography.labelSmall
-                )
+                Text("DISKOVA", color = BrilliantWhite, style = MaterialTheme.typography.headlineMedium)
+                Text("Everything worth keeping. One place.", color = MutedWhite, style = MaterialTheme.typography.labelSmall)
             }
         }
 
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(12.dp))
+        OutlinedButton(
+            onClick = { showSearch = true },
+            modifier = Modifier.fillMaxSize().height(48.dp)
+        ) {
+            Text("SEARCH & STORAGE MANAGER", color = BrilliantWhite)
+        }
+
+        Spacer(Modifier.height(16.dp))
         Text("RECENT", color = MetallicSilver, style = MaterialTheme.typography.labelSmall)
         Spacer(Modifier.height(8.dp))
         if (media.isEmpty()) {
@@ -73,9 +84,9 @@ fun HomeScreen() {
         Spacer(Modifier.height(20.dp))
         Text("VAULT", color = MetallicSilver, style = MaterialTheme.typography.labelSmall)
         Spacer(Modifier.height(8.dp))
-        val totalVault = vaultEntries.size + vaultMedia.size
+        val totalVault = vaultEntries.size + vaultMedia.size + vaultDocs.size
         if (totalVault == 0) {
-            EmptyState("Vault empty", "Locked notes and media will appear here.")
+            EmptyState("Vault empty", "Locked notes, media, and documents will appear here.")
         } else {
             DiskovaCard {
                 Text("$totalVault locked item(s) inside PIN-protected Vault", color = BrilliantWhite)
@@ -90,7 +101,7 @@ fun HomeScreen() {
         } else {
             DiskovaCard {
                 reminders.take(3).forEach { r ->
-                    Text(r.title, color = BrilliantWhite)
+                    Text("${r.title} • ${r.type}", color = BrilliantWhite)
                 }
             }
         }
