@@ -14,7 +14,10 @@ data class MediaItemEntity(
     val sizeBytes: Long = 0,
     val createdAt: Long,
     val thumbnailPath: String? = null,
-    val isVault: Boolean = false
+    val isVault: Boolean = false,
+    val category: String = "other",
+    val tags: String = "",
+    val isFavorite: Boolean = false
 )
 
 @Entity(tableName = "documents")
@@ -25,7 +28,10 @@ data class DocumentEntity(
     val mimeType: String?,
     val sizeBytes: Long,
     val createdAt: Long,
-    val isVault: Boolean = false
+    val isVault: Boolean = false,
+    val category: String = "other",
+    val tags: String = "",
+    val isFavorite: Boolean = false
 )
 
 @Entity(tableName = "vault_entries")
@@ -74,4 +80,10 @@ data class DownloadRecordEntity(
     val progress: Int = 0,
     val error: String? = null,
     val createdAt: Long
+)
+
+@Entity(tableName = "tags")
+data class TagEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String
 )
