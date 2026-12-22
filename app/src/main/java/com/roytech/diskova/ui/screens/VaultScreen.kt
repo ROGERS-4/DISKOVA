@@ -49,6 +49,7 @@ import com.roytech.diskova.data.database.VaultEntryEntity
 import com.roytech.diskova.storage.VaultCrypto
 import com.roytech.diskova.storage.VaultPinManager
 import com.roytech.diskova.ui.components.DiskovaCard
+import com.roytech.diskova.ui.components.DiskovaFooter
 import com.roytech.diskova.ui.components.EmptyState
 import com.roytech.diskova.ui.theme.BrilliantWhite
 import com.roytech.diskova.ui.theme.MutedWhite
@@ -211,7 +212,10 @@ fun VaultScreen() {
             if (entries.isEmpty() && vaultMedia.isEmpty() && vaultDocs.isEmpty()) {
                 EmptyState("Vault is empty", "Tap + for encrypted notes or lock media/docs from their tabs.")
             } else {
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                LazyColumn(
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
                     items(vaultMedia, key = { "vm-${it.id}" }) { item ->
                         DiskovaCard(modifier = Modifier.clickable(enabled = item.localPath != null) {
                             playingVaultMedia = item
@@ -291,6 +295,8 @@ fun VaultScreen() {
                     }
                 }
             }
+
+            DiskovaFooter()
         }
 
         if (showDialog) {
