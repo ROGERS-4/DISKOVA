@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <files-path name="diskova_documents" path="documents/" />
+    <files-path name="diskova_vault" path="vault/" />
+    <files-path name="diskova_media" path="media/" />
+</paths>
