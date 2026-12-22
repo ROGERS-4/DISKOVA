@@ -3,12 +3,12 @@ package com.roytech.diskova.services
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.webkit.MimeTypeMap
 import com.roytech.diskova.data.database.DiskovaDatabase
 import com.roytech.diskova.data.database.DocumentEntity
 import com.roytech.diskova.data.database.MediaItemEntity
 import com.roytech.diskova.data.database.VaultEntryEntity
 import com.roytech.diskova.storage.StorageManager
+import com.roytech.diskova.storage.VaultCrypto
 
 class ShareCaptureHandler(
     private val context: Context,
@@ -28,13 +28,11 @@ class ShareCaptureHandler(
         val type = intent.type ?: "*/*"
         var count = 0
 
-        // 1. Stream URI (image/video/document)
         val streamUri: Uri? = intent.getParcelableExtra(Intent.EXTRA_STREAM)
         if (streamUri != null) {
             if (saveStream(streamUri, type)) count++
         }
 
-        // 2. Text / URL
         val text = intent.getStringExtra(Intent.EXTRA_TEXT)
         if (!text.isNullOrBlank()) {
             saveTextOrUrl(text, intent.getStringExtra(Intent.EXTRA_SUBJECT))
@@ -107,13 +105,15 @@ class ShareCaptureHandler(
         val now = System.currentTimeMillis()
         val trimmed = text.trim()
         val isUrl = trimmed.startsWith("http://") || trimmed.startsWith("https://")
+        val encryptedBody = VaultCrypto.encrypt(trimmed)
+
         if (isUrl) {
             val host = try { Uri.parse(trimmed).host ?: "link" } catch (_: Exception) { "link" }
             db.vaultDao().insert(
                 VaultEntryEntity(
                     kind = "link",
                     title = subject?.takeIf { it.isNotBlank() } ?: host,
-                    body = trimmed,
+                    body = encryptedBody,
                     url = trimmed,
                     category = "shared",
                     createdAt = now,
@@ -125,7 +125,7 @@ class ShareCaptureHandler(
                 VaultEntryEntity(
                     kind = "text",
                     title = subject?.takeIf { it.isNotBlank() } ?: "Shared text",
-                    body = trimmed,
+                    body = encryptedBody,
                     url = null,
                     category = "shared",
                     createdAt = now,
