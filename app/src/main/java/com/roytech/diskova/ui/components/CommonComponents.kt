@@ -8,14 +8,18 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.roytech.diskova.ui.theme.BrilliantWhite
 import com.roytech.diskova.ui.theme.CardBlack
+import com.roytech.diskova.ui.theme.MetallicSilver
 import com.roytech.diskova.ui.theme.MutedWhite
+import com.roytech.diskova.ui.theme.RoyTechRed
 
 @Composable
 fun DiskovaCard(
@@ -41,6 +45,28 @@ fun EmptyState(title: String, subtitle: String) {
     ) {
         Text(title, color = BrilliantWhite)
         Spacer(Modifier.height(6.dp))
-        Text(subtitle, color = MutedWhite)
+        Text(subtitle, color = MutedWhite, textAlign = TextAlign.Center)
+    }
+}
+
+@Composable
+fun DiskovaFooter(modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(top = 16.dp, bottom = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = "DISKOVA BY ROYTECH  •  V1.0",
+            color = RoyTechRed,
+            style = MaterialTheme.typography.labelSmall
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = "Everything worth keeping. One place.",
+            color = MetallicSilver.copy(alpha = 0.7f),
+            style = MaterialTheme.typography.labelSmall
+        )
     }
 }
