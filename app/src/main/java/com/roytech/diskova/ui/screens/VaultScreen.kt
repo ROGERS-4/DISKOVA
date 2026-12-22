@@ -1,5 +1,6 @@
 package com.roytech.diskova.ui.screens
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -38,6 +39,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.roytech.diskova.application.DiskovaApp
+import com.roytech.diskova.data.database.MediaItemEntity
 import com.roytech.diskova.data.database.VaultEntryEntity
 import com.roytech.diskova.storage.VaultCrypto
 import com.roytech.diskova.storage.VaultPinManager
@@ -47,6 +49,7 @@ import com.roytech.diskova.ui.theme.BrilliantWhite
 import com.roytech.diskova.ui.theme.MutedWhite
 import com.roytech.diskova.ui.theme.RoyTechRed
 import kotlinx.coroutines.launch
+import java.io.File
 
 @Composable
 fun VaultScreen() {
@@ -58,15 +61,27 @@ fun VaultScreen() {
     var hasPin by remember { mutableStateOf(VaultPinManager.hasPin(ctx)) }
     var pinInput by remember { mutableStateOf("") }
     var pinError by remember { mutableStateOf<String?>(null) }
+    var playingVaultMedia by remember { mutableStateOf<MediaItemEntity?>(null) }
 
     DisposableEffect(Unit) {
         onDispose { VaultPinManager.lock() }
     }
 
+    val currentMedia = playingVaultMedia
+    if (currentMedia != null && currentMedia.localPath != null) {
+        MediaPlayerScreen(
+            filePath = currentMedia.localPath,
+            isVideo = currentMedia.kind == "video",
+            onBack = { playingVaultMedia = null }
+        )
+        return
+    }
+
     if (!hasPin) {
-        // Set new PIN
         Column(
-            modifier = Modifier.fillMaxSize().padding(24.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(24.dp),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -104,9 +119,10 @@ fun VaultScreen() {
     }
 
     if (!unlocked) {
-        // Unlock screen
         Column(
-            modifier = Modifier.fillMaxSize().padding(24.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(24.dp),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -139,8 +155,9 @@ fun VaultScreen() {
         return
     }
 
-    // Unlocked view
     val entries by repo.vault.observeAll().collectAsStateWithLifecycle(initialValue = emptyList())
+    val vaultMedia by repo.media.observeVaultMedia().collectAsStateWithLifecycle(initialValue = emptyList())
+
     var showDialog by remember { mutableStateOf(false) }
     var title by remember { mutableStateOf("") }
     var body by remember { mutableStateOf("") }
@@ -158,13 +175,21 @@ fun VaultScreen() {
         }
     ) { padding ->
         Column(
-            modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp)
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .padding(16.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("VAULT (UNLOCKED)", color = BrilliantWhite, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
+                Text(
+                    "VAULT (UNLOCKED)",
+                    color = BrilliantWhite,
+                    style = MaterialTheme.typography.headlineMedium,
+                    modifier = Modifier.weight(1f)
+                )
                 TextButton(onClick = {
                     VaultPinManager.lock()
                     unlocked = false
@@ -172,10 +197,48 @@ fun VaultScreen() {
             }
             Spacer(Modifier.height(12.dp))
 
-            if (entries.isEmpty()) {
-                EmptyState("Vault is empty", "Tap + to save an encrypted note or link.")
+            if (entries.isEmpty() && vaultMedia.isEmpty()) {
+                EmptyState("Vault is empty", "Tap + for encrypted notes or lock media from the Media tab.")
             } else {
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(vaultMedia, key = { it.id }) { item ->
+                        DiskovaCard(modifier = Modifier.clickable(enabled = item.localPath != null) {
+                            playingVaultMedia = item
+                        }) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        "[LOCKED ${item.kind.uppercase()}] ${item.title}",
+                                        color = BrilliantWhite,
+                                        style = MaterialTheme.typography.titleMedium
+                                    )
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(
+                                        "${item.sizeBytes / 1024} KB • Tap to view",
+                                        color = MutedWhite,
+                                        style = MaterialTheme.typography.bodyMedium
+                                    )
+                                }
+                                IconButton(onClick = {
+                                    scope.launch {
+                                        item.localPath?.let { p ->
+                                            try {
+                                                val f = File(p)
+                                                if (f.exists()) f.delete()
+                                            } catch (_: Exception) {}
+                                        }
+                                        repo.media.delete(item)
+                                    }
+                                }) {
+                                    Icon(Icons.Filled.Delete, contentDescription = "Delete", tint = RoyTechRed)
+                                }
+                            }
+                        }
+                    }
+
                     items(entries, key = { it.id }) { entry ->
                         DiskovaCard {
                             Row(
@@ -183,7 +246,11 @@ fun VaultScreen() {
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(entry.title, color = BrilliantWhite, style = MaterialTheme.typography.titleMedium)
+                                    Text(
+                                        entry.title,
+                                        color = BrilliantWhite,
+                                        style = MaterialTheme.typography.titleMedium
+                                    )
                                     Spacer(Modifier.height(4.dp))
                                     Text(
                                         VaultCrypto.decrypt(entry.body),
@@ -234,7 +301,7 @@ fun VaultScreen() {
                 confirmButton = {
                     Button(onClick = {
                         val t = title.trim().ifBlank { "Untitled" }
-                        val rawBody = if (body.isNotBlank()) body.trim() else (url.trim())
+                        val rawBody = if (body.isNotBlank()) body.trim() else url.trim()
                         val encryptedBody = VaultCrypto.encrypt(rawBody)
                         val now = System.currentTimeMillis()
                         scope.launch {
@@ -250,7 +317,10 @@ fun VaultScreen() {
                                 )
                             )
                         }
-                        title = ""; body = ""; url = ""; showDialog = false
+                        title = ""
+                        body = ""
+                        url = ""
+                        showDialog = false
                     }) { Text("Save Encrypted") }
                 },
                 dismissButton = {
