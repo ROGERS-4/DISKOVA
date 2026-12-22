@@ -1,9 +1,9 @@
 package com.roytech.diskova.ui.screens
 
+import android.Manifest
 import android.app.AlarmManager
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -52,6 +52,7 @@ import com.roytech.diskova.services.IcsEvent
 import com.roytech.diskova.services.IcsParser
 import com.roytech.diskova.services.ReminderScheduler
 import com.roytech.diskova.ui.components.DiskovaCard
+import com.roytech.diskova.ui.components.DiskovaFooter
 import com.roytech.diskova.ui.components.EmptyState
 import com.roytech.diskova.ui.theme.BrilliantWhite
 import com.roytech.diskova.ui.theme.MutedWhite
@@ -73,7 +74,10 @@ fun ScheduleScreen() {
     var showReminderDialog by remember { mutableStateOf<ScheduleEntity?>(null) }
     var previewEvents by remember { mutableStateOf<List<IcsEvent>?>(null) }
 
-    // ICS file picker
+    val notifPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { }
+
     val icsPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             try {
@@ -87,7 +91,6 @@ fun ScheduleScreen() {
         }
     }
 
-    // Sound picker
     var soundPickerTarget by remember { mutableStateOf<((String) -> Unit)?>(null) }
     val soundPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -115,6 +118,12 @@ fun ScheduleScreen() {
         }
     }
 
+    fun requestNotificationIfNeeded() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         floatingActionButton = {
@@ -137,7 +146,7 @@ fun ScheduleScreen() {
 
             OutlinedButton(
                 onClick = { icsPicker.launch(arrayOf("text/calendar", "*/*")) },
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().height(48.dp)
             ) {
                 Text("IMPORT .ICS CALENDAR FILE", color = BrilliantWhite)
             }
@@ -146,7 +155,10 @@ fun ScheduleScreen() {
             if (schedules.isEmpty() && reminders.isEmpty()) {
                 EmptyState("No schedules yet", "Tap + to create one or import an .ics file.")
             } else {
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                LazyColumn(
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
                     items(schedules, key = { it.id }) { item ->
                         DiskovaCard(modifier = Modifier.clickable { showReminderDialog = item }) {
                             Row(
@@ -156,19 +168,13 @@ fun ScheduleScreen() {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(item.title, color = BrilliantWhite, style = MaterialTheme.typography.titleMedium)
                                     Spacer(Modifier.height(4.dp))
-                                    Text(
-                                        formatMillis(item.startMillis),
-                                        color = MutedWhite,
-                                        style = MaterialTheme.typography.bodyMedium
-                                    )
+                                    Text(formatMillis(item.startMillis), color = MutedWhite, style = MaterialTheme.typography.bodyMedium)
                                     if (!item.location.isNullOrBlank()) {
                                         Text(item.location!!, color = MutedWhite)
                                     }
                                     Text("Tap to add reminder", color = RoyTechRed, style = MaterialTheme.typography.labelSmall)
                                 }
-                                IconButton(onClick = {
-                                    scope.launch { repo.schedules.delete(item) }
-                                }) {
+                                IconButton(onClick = { scope.launch { repo.schedules.delete(item) } }) {
                                     Icon(Icons.Filled.Delete, contentDescription = "Delete", tint = RoyTechRed)
                                 }
                             }
@@ -188,11 +194,7 @@ fun ScheduleScreen() {
                                         style = MaterialTheme.typography.titleMedium
                                     )
                                     Spacer(Modifier.height(4.dp))
-                                    Text(
-                                        formatMillis(rem.triggerAtMillis),
-                                        color = MutedWhite,
-                                        style = MaterialTheme.typography.bodyMedium
-                                    )
+                                    Text(formatMillis(rem.triggerAtMillis), color = MutedWhite, style = MaterialTheme.typography.bodyMedium)
                                 }
                                 IconButton(onClick = {
                                     ReminderScheduler.cancel(ctx, rem)
@@ -205,9 +207,10 @@ fun ScheduleScreen() {
                     }
                 }
             }
+
+            DiskovaFooter()
         }
 
-        // ICS Preview & Confirm Dialog
         val preview = previewEvents
         if (preview != null) {
             AlertDialog(
@@ -250,7 +253,6 @@ fun ScheduleScreen() {
             )
         }
 
-        // Manual Schedule Dialog
         if (showManualDialog) {
             var title by remember { mutableStateOf("") }
             var location by remember { mutableStateOf("") }
@@ -316,7 +318,6 @@ fun ScheduleScreen() {
             )
         }
 
-        // Add Reminder Dialog
         val targetSchedule = showReminderDialog
         if (targetSchedule != null) {
             var remTitle by remember { mutableStateOf(targetSchedule.title) }
@@ -377,6 +378,7 @@ fun ScheduleScreen() {
                             soundUri = customSound,
                             enabled = true
                         )
+                        requestNotificationIfNeeded()
                         requestExactAlarmIfNeeded()
                         scope.launch {
                             val newId = repo.reminders.insert(reminder)
