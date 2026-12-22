@@ -2,7 +2,6 @@ package com.roytech.diskova.ui.screens
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -10,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -43,7 +41,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.roytech.diskova.application.DiskovaApp
 import com.roytech.diskova.data.database.MediaItemEntity
+import com.roytech.diskova.data.database.TagEntity
 import com.roytech.diskova.services.CategoryRules
+import com.roytech.diskova.services.VaultDropHandler
 import com.roytech.diskova.storage.StorageManager
 import com.roytech.diskova.ui.components.DiskovaCard
 import com.roytech.diskova.ui.components.DiskovaFooter
@@ -68,6 +68,7 @@ fun MediaScreen() {
     val ctx = LocalContext.current
     val repo = remember { (ctx.applicationContext as DiskovaApp).repository }
     val storage = remember { StorageManager(ctx) }
+    val vaultHandler = remember { VaultDropHandler(ctx, (ctx.applicationContext as DiskovaApp).database, storage) }
     val scope = rememberCoroutineScope()
     val media by repo.media.observeAll().collectAsStateWithLifecycle(initialValue = emptyList())
     var playing by remember { mutableStateOf<MediaItemEntity?>(null) }
@@ -97,9 +98,7 @@ fun MediaScreen() {
     }
 
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp)
+        modifier = Modifier.fillMaxSize().padding(16.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -120,7 +119,6 @@ fun MediaScreen() {
         }
 
         Spacer(Modifier.height(8.dp))
-
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(MediaFilter.values()) { f ->
                 FilterChip(
@@ -143,12 +141,7 @@ fun MediaScreen() {
                     onClick = {
                         scope.launch {
                             val chosen = media.filter { it.id in selectedIds }
-                            chosen.forEach { item ->
-                                val newPath = storage.moveFileToVault(item.localPath)
-                                if (newPath != null) {
-                                    repo.media.update(item.copy(localPath = newPath, isVault = true))
-                                }
-                            }
+                            chosen.forEach { item -> vaultHandler.lockMediaItem(item) }
                             selectedIds = emptySet()
                             selectMode = false
                         }
@@ -214,13 +207,8 @@ fun MediaScreen() {
                                     modifier = Modifier.padding(end = 8.dp)
                                 )
                             }
-
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    item.title,
-                                    color = BrilliantWhite,
-                                    style = MaterialTheme.typography.titleMedium
-                                )
+                                Text(item.title, color = BrilliantWhite, style = MaterialTheme.typography.titleMedium)
                                 Spacer(Modifier.height(4.dp))
                                 Text(
                                     "${CategoryRules.labelFor(item.category)} • ${item.kind.uppercase()} • ${item.sizeBytes / 1024} KB",
@@ -236,7 +224,6 @@ fun MediaScreen() {
                                     )
                                 }
                             }
-
                             if (!selectMode) {
                                 IconButton(onClick = {
                                     scope.launch {
@@ -249,18 +236,11 @@ fun MediaScreen() {
                                         tint = if (item.isFavorite) RoyTechRed else MutedWhite
                                     )
                                 }
-
                                 IconButton(onClick = {
-                                    scope.launch {
-                                        val newPath = storage.moveFileToVault(item.localPath)
-                                        if (newPath != null) {
-                                            repo.media.update(item.copy(localPath = newPath, isVault = true))
-                                        }
-                                    }
+                                    scope.launch { vaultHandler.lockMediaItem(item) }
                                 }) {
                                     Icon(Icons.Filled.Lock, contentDescription = "Lock", tint = MutedWhite)
                                 }
-
                                 IconButton(onClick = {
                                     scope.launch {
                                         item.localPath?.let { p ->
@@ -280,7 +260,6 @@ fun MediaScreen() {
                 }
             }
         }
-
         DiskovaFooter()
     }
 
@@ -308,7 +287,7 @@ fun MediaScreen() {
                                 item.copy(tags = existing.joinToString(","))
                             }
                             repo.media.updateAll(updated)
-                            repo.tags.insert(com.roytech.diskova.data.database.TagEntity(name = cleaned))
+                            repo.tags.insert(TagEntity(name = cleaned))
                         }
                     }
                     tagInput = ""
