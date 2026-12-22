@@ -23,6 +23,7 @@ import androidx.media3.common.MediaItem as ExoMediaItem
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import coil.compose.rememberAsyncImagePainter
+import com.roytech.diskova.storage.VaultFileCrypto
 import java.io.File
 
 @Composable
@@ -32,17 +33,31 @@ fun MediaPlayerScreen(
     onBack: () -> Unit
 ) {
     val ctx = LocalContext.current
-    val file = remember(filePath) { File(filePath) }
+    val rawFile = remember(filePath) { File(filePath) }
 
-    if (!file.exists()) {
+    val playableFile: File? = remember(filePath) {
+        if (!rawFile.exists()) return@remember null
+        if (rawFile.name.endsWith(".enc")) {
+            val cleanName = rawFile.name.removeSuffix(".enc")
+            VaultFileCrypto.decryptToCache(ctx, rawFile, cleanName)
+        } else {
+            rawFile
+        }
+    }
+
+    DisposableEffect(filePath) {
+        onDispose {
+            VaultFileCrypto.wipeDecryptedCache(ctx)
+        }
+    }
+
+    if (playableFile == null || !playableFile.exists()) {
         Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color.Black),
+            modifier = Modifier.fillMaxSize().background(Color.Black),
             contentAlignment = Alignment.Center
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("File missing or inaccessible", color = Color.White)
+                Text("Unable to open file", color = Color.White)
                 TextButton(onClick = onBack) { Text("Back", color = Color.White) }
             }
         }
@@ -50,22 +65,18 @@ fun MediaPlayerScreen(
     }
 
     if (isVideo) {
-        val player = remember {
+        val player = remember(playableFile) {
             ExoPlayer.Builder(ctx).build().apply {
-                setMediaItem(ExoMediaItem.fromUri(Uri.fromFile(file)))
+                setMediaItem(ExoMediaItem.fromUri(Uri.fromFile(playableFile)))
                 prepare()
                 playWhenReady = true
             }
         }
-        DisposableEffect(Unit) {
+        DisposableEffect(playableFile) {
             onDispose { player.release() }
         }
 
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color.Black)
-        ) {
+        Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
             AndroidView(
                 factory = { context ->
                     PlayerView(context).apply {
@@ -77,33 +88,21 @@ fun MediaPlayerScreen(
             )
             TextButton(
                 onClick = onBack,
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .padding(8.dp)
-            ) {
-                Text("Back", color = Color.White)
-            }
+                modifier = Modifier.align(Alignment.TopStart).padding(8.dp)
+            ) { Text("Back", color = Color.White) }
         }
     } else {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color.Black)
-        ) {
+        Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
             Image(
-                painter = rememberAsyncImagePainter(file),
+                painter = rememberAsyncImagePainter(playableFile),
                 contentDescription = "Image",
                 contentScale = ContentScale.Fit,
                 modifier = Modifier.fillMaxSize()
             )
             TextButton(
                 onClick = onBack,
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .padding(8.dp)
-            ) {
-                Text("Back", color = Color.White)
-            }
+                modifier = Modifier.align(Alignment.TopStart).padding(8.dp)
+            ) { Text("Back", color = Color.White) }
         }
     }
 }
