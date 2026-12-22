@@ -35,6 +35,7 @@ import com.roytech.diskova.application.DiskovaApp
 import com.roytech.diskova.data.database.MediaItemEntity
 import com.roytech.diskova.storage.StorageManager
 import com.roytech.diskova.ui.components.DiskovaCard
+import com.roytech.diskova.ui.components.DiskovaFooter
 import com.roytech.diskova.ui.components.EmptyState
 import com.roytech.diskova.ui.theme.BrilliantWhite
 import com.roytech.diskova.ui.theme.MutedWhite
@@ -72,7 +73,10 @@ fun MediaScreen() {
         if (media.isEmpty()) {
             EmptyState("No media yet", "Share an image or video into DISKOVA.")
         } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            LazyColumn(
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.weight(1f)
+            ) {
                 items(media, key = { it.id }) { item ->
                     DiskovaCard(modifier = Modifier.clickable(enabled = item.localPath != null) {
                         playing = item
@@ -98,23 +102,14 @@ fun MediaScreen() {
                                 scope.launch {
                                     val newPath = storage.moveFileToVault(item.localPath)
                                     if (newPath != null) {
-                                        repo.media.update(
-                                            item.copy(
-                                                localPath = newPath,
-                                                isVault = true
-                                            )
-                                        )
+                                        repo.media.update(item.copy(localPath = newPath, isVault = true))
                                         snackbarHostState.showSnackbar("Moved to locked Vault")
                                     } else {
                                         snackbarHostState.showSnackbar("Could not move file to Vault")
                                     }
                                 }
                             }) {
-                                Icon(
-                                    Icons.Filled.Lock,
-                                    contentDescription = "Lock in Vault",
-                                    tint = MutedWhite
-                                )
+                                Icon(Icons.Filled.Lock, contentDescription = "Lock in Vault", tint = MutedWhite)
                             }
                             IconButton(onClick = {
                                 scope.launch {
@@ -127,16 +122,14 @@ fun MediaScreen() {
                                     repo.media.delete(item)
                                 }
                             }) {
-                                Icon(
-                                    Icons.Filled.Delete,
-                                    contentDescription = "Delete",
-                                    tint = RoyTechRed
-                                )
+                                Icon(Icons.Filled.Delete, contentDescription = "Delete", tint = RoyTechRed)
                             }
                         }
                     }
                 }
             }
         }
+
+        DiskovaFooter()
     }
 }
