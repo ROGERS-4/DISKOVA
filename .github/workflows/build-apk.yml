@@ -25,10 +25,14 @@ jobs:
           gradle-version: '8.7'
 
       - name: Build Debug APK
-        run: gradle :app:assembleDebug --no-daemon --stacktrace --refresh-dependencies
+        run: gradle :app:assembleDebug --no-daemon --stacktrace
+
+      - name: List APK output
+        run: ls -la app/build/outputs/apk/debug/ || true
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: diskova-debug-apk
           path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: warn
