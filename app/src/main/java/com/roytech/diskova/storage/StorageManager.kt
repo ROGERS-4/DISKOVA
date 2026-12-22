@@ -10,6 +10,7 @@ class StorageManager(private val context: Context) {
 
     fun mediaDir(): File = File(context.filesDir, "media").apply { mkdirs() }
     fun docsDir(): File = File(context.filesDir, "documents").apply { mkdirs() }
+    fun vaultDir(): File = File(context.filesDir, "vault").apply { mkdirs() }
 
     fun copyUriToFile(uri: Uri, targetDir: File, preferredName: String? = null): File? {
         val resolver = context.contentResolver
@@ -19,9 +20,7 @@ class StorageManager(private val context: Context) {
 
         return try {
             resolver.openInputStream(uri)?.use { input ->
-                FileOutputStream(dest).use { output ->
-                    input.copyTo(output)
-                }
+                FileOutputStream(dest).use { output -> input.copyTo(output) }
             }
             if (dest.exists() && dest.length() > 0) dest else null
         } catch (_: Exception) {
@@ -38,9 +37,7 @@ class StorageManager(private val context: Context) {
                     if (idx >= 0) cursor.getString(idx) else null
                 } else null
             }
-        } catch (_: Exception) {
-            null
-        }
+        } catch (_: Exception) { null }
     }
 
     fun querySize(uri: Uri): Long {
@@ -51,21 +48,11 @@ class StorageManager(private val context: Context) {
                     if (idx >= 0 && !cursor.isNull(idx)) cursor.getLong(idx) else 0L
                 } else 0L
             } ?: 0L
-        } catch (_: Exception) {
-            0L
-        }
+        } catch (_: Exception) { 0L }
     }
 
-    fun totalUsedBytes(): Long {
-        var total = 0L
-        mediaDir().walkTopDown().filter { it.isFile }.forEach { total += it.length() }
-        docsDir().walkTopDown().filter { it.isFile }.forEach { total += it.length() }
-        return total
-    }
-
-    fun mediaUsedBytes(): Long =
-        mediaDir().walkTopDown().filter { it.isFile }.sumOf { it.length() }
-
-    fun docsUsedBytes(): Long =
-        docsDir().walkTopDown().filter { it.isFile }.sumOf { it.length() }
+    fun mediaUsedBytes(): Long = mediaDir().walkTopDown().filter { it.isFile }.sumOf { it.length() }
+    fun docsUsedBytes(): Long = docsDir().walkTopDown().filter { it.isFile }.sumOf { it.length() }
+    fun vaultUsedBytes(): Long = vaultDir().walkTopDown().filter { it.isFile }.sumOf { it.length() }
+    fun totalUsedBytes(): Long = mediaUsedBytes() + docsUsedBytes() + vaultUsedBytes()
 }
