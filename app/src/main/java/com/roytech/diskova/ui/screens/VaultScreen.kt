@@ -26,6 +26,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -46,7 +47,10 @@ import com.roytech.diskova.application.DiskovaApp
 import com.roytech.diskova.data.database.DocumentEntity
 import com.roytech.diskova.data.database.MediaItemEntity
 import com.roytech.diskova.data.database.VaultEntryEntity
+import com.roytech.diskova.services.VaultDropHandler
+import com.roytech.diskova.storage.StorageManager
 import com.roytech.diskova.storage.VaultCrypto
+import com.roytech.diskova.storage.VaultFileCrypto
 import com.roytech.diskova.storage.VaultPinManager
 import com.roytech.diskova.ui.components.DiskovaCard
 import com.roytech.diskova.ui.components.DiskovaFooter
@@ -60,17 +64,26 @@ import java.io.File
 @Composable
 fun VaultScreen() {
     val ctx = LocalContext.current
-    val repo = remember { (ctx.applicationContext as DiskovaApp).repository }
+    val app = ctx.applicationContext as DiskovaApp
+    val repo = remember { app.repository }
+    val storage = remember { StorageManager(ctx) }
+    val dropHandler = remember { VaultDropHandler(ctx, app.database, storage) }
     val scope = rememberCoroutineScope()
 
     var unlocked by remember { mutableStateOf(VaultPinManager.isUnlocked) }
+    var decoyUnlocked by remember { mutableStateOf(VaultPinManager.isDecoy) }
     var hasPin by remember { mutableStateOf(VaultPinManager.hasPin(ctx)) }
     var pinInput by remember { mutableStateOf("") }
     var pinError by remember { mutableStateOf<String?>(null) }
     var playingVaultMedia by remember { mutableStateOf<MediaItemEntity?>(null) }
+    var showSecurity by remember { mutableStateOf(false) }
+    var decoyInput by remember { mutableStateOf("") }
 
     DisposableEffect(Unit) {
-        onDispose { VaultPinManager.lock() }
+        onDispose {
+            VaultPinManager.lock()
+            VaultFileCrypto.wipeDecryptedCache(ctx)
+        }
     }
 
     val currentMedia = playingVaultMedia
@@ -93,7 +106,7 @@ fun VaultScreen() {
             Spacer(Modifier.height(12.dp))
             Text("SET VAULT PIN", color = BrilliantWhite, style = MaterialTheme.typography.headlineMedium)
             Spacer(Modifier.height(8.dp))
-            Text("Vault entries and locked files are protected on this device.", color = MutedWhite)
+            Text("Vault files and entries are encrypted on this device.", color = MutedWhite)
             Spacer(Modifier.height(16.dp))
             OutlinedTextField(
                 value = pinInput,
@@ -141,18 +154,52 @@ fun VaultScreen() {
             )
             Spacer(Modifier.height(12.dp))
             Button(onClick = {
-                if (VaultPinManager.verifyPin(ctx, pinInput)) {
+                val res = VaultPinManager.verifyPin(ctx, pinInput)
+                if (res == 1) {
                     unlocked = true
+                    decoyUnlocked = false
+                    pinInput = ""
+                    pinError = null
+                } else if (res == 2) {
+                    unlocked = true
+                    decoyUnlocked = true
                     pinInput = ""
                     pinError = null
                 } else {
                     pinError = "Incorrect PIN"
+                    if (VaultPinManager.shouldPanicWipe(ctx)) {
+                        scope.launch {
+                            dropHandler.panicWipe()
+                            VaultPinManager.resetFailCount(ctx)
+                            unlocked = false
+                            pinError = "Panic wipe triggered. Vault cleared."
+                        }
+                    }
                 }
             }) { Text("UNLOCK") }
             if (pinError != null) {
                 Spacer(Modifier.height(8.dp))
                 Text(pinError!!, color = RoyTechRed)
             }
+        }
+        return
+    }
+
+    if (decoyUnlocked) {
+        // Decoy vault: empty harmless screen
+        Column(
+            modifier = Modifier.fillMaxSize().padding(24.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text("VAULT", color = BrilliantWhite, style = MaterialTheme.typography.headlineMedium)
+            Spacer(Modifier.height(12.dp))
+            EmptyState("Vault is empty", "No saved items.")
+            TextButton(onClick = {
+                VaultPinManager.lock()
+                unlocked = false
+                decoyUnlocked = false
+            }) { Text("LOCK", color = RoyTechRed) }
         }
         return
     }
@@ -167,11 +214,15 @@ fun VaultScreen() {
     var url by remember { mutableStateOf("") }
 
     fun openVaultDoc(doc: DocumentEntity) {
-        val file = File(doc.localPath)
-        if (!file.exists()) return
+        val raw = File(doc.localPath)
+        if (!raw.exists()) return
+        val decrypted = if (raw.name.endsWith(".enc")) {
+            VaultFileCrypto.decryptToCache(ctx, raw, raw.name.removeSuffix(".enc"))
+        } else raw
+        if (decrypted == null || !decrypted.exists()) return
         try {
-            val uri: Uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.fileprovider", file)
-            val mime = doc.mimeType ?: MimeTypeMap.getSingleton().getMimeTypeFromExtension(file.extension) ?: "*/*"
+            val uri: Uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.fileprovider", decrypted)
+            val mime = doc.mimeType ?: MimeTypeMap.getSingleton().getMimeTypeFromExtension(decrypted.extension) ?: "*/*"
             val intent = Intent(Intent.ACTION_VIEW).apply {
                 setDataAndType(uri, mime)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -202,15 +253,17 @@ fun VaultScreen() {
                     style = MaterialTheme.typography.headlineMedium,
                     modifier = Modifier.weight(1f)
                 )
+                TextButton(onClick = { showSecurity = true }) { Text("SECURITY", color = RoyTechRed) }
                 TextButton(onClick = {
                     VaultPinManager.lock()
                     unlocked = false
+                    VaultFileCrypto.wipeDecryptedCache(ctx)
                 }) { Text("LOCK", color = RoyTechRed) }
             }
             Spacer(Modifier.height(12.dp))
 
             if (entries.isEmpty() && vaultMedia.isEmpty() && vaultDocs.isEmpty()) {
-                EmptyState("Vault is empty", "Tap + for encrypted notes or lock media/docs from their tabs.")
+                EmptyState("Vault is empty", "Share directly to DISKOVA Vault or lock media/docs from their tabs.")
             } else {
                 LazyColumn(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -295,7 +348,6 @@ fun VaultScreen() {
                     }
                 }
             }
-
             DiskovaFooter()
         }
 
@@ -351,6 +403,57 @@ fun VaultScreen() {
                 },
                 dismissButton = {
                     TextButton(onClick = { showDialog = false }) { Text("Cancel") }
+                }
+            )
+        }
+
+        if (showSecurity) {
+            var flagSecure by remember { mutableStateOf(VaultPinManager.isFlagSecureEnabled(ctx)) }
+            var panicWipe by remember { mutableStateOf(VaultPinManager.isPanicWipeEnabled(ctx)) }
+
+            AlertDialog(
+                onDismissRequest = { showSecurity = false },
+                title = { Text("Vault Security") },
+                text = {
+                    Column {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Privacy Shield (block screenshots & recents preview)", color = BrilliantWhite, modifier = Modifier.weight(1f))
+                            Switch(checked = flagSecure, onCheckedChange = {
+                                flagSecure = it
+                                VaultPinManager.setFlagSecure(ctx, it)
+                            })
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Panic Wipe after 5 wrong PINs", color = BrilliantWhite, modifier = Modifier.weight(1f))
+                            Switch(checked = panicWipe, onCheckedChange = {
+                                panicWipe = it
+                                VaultPinManager.setPanicWipe(ctx, it)
+                            })
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        OutlinedTextField(
+                            value = decoyInput,
+                            onValueChange = { if (it.length <= 6 && it.all { ch -> ch.isDigit() }) decoyInput = it },
+                            label = { Text("Decoy PIN (optional 4–6 digits)") },
+                            visualTransformation = PasswordVisualTransformation(),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                },
+                confirmButton = {
+                    Button(onClick = {
+                        if (decoyInput.length >= 4) {
+                            VaultPinManager.setDecoyPin(ctx, decoyInput)
+                        } else if (decoyInput.isBlank()) {
+                            VaultPinManager.setDecoyPin(ctx, null)
+                        }
+                        decoyInput = ""
+                        showSecurity = false
+                    }) { Text("SAVE") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showSecurity = false }) { Text("Close") }
                 }
             )
         }
