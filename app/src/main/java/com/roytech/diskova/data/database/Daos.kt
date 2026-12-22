@@ -5,10 +5,10 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface MediaDao {
-    @Query("SELECT * FROM media_items WHERE isVault = 0 ORDER BY createdAt DESC")
+    @Query("SELECT * FROM media_items WHERE isVault = 0 ORDER BY isFavorite DESC, createdAt DESC")
     fun observeAll(): Flow<List<MediaItemEntity>>
 
-    @Query("SELECT * FROM media_items WHERE isVault = 1 ORDER BY createdAt DESC")
+    @Query("SELECT * FROM media_items WHERE isVault = 1 ORDER BY isFavorite DESC, createdAt DESC")
     fun observeVaultMedia(): Flow<List<MediaItemEntity>>
 
     @Query("SELECT * FROM media_items WHERE title LIKE '%'||:q||'%' ORDER BY createdAt DESC")
@@ -20,16 +20,22 @@ interface MediaDao {
     @Update
     suspend fun update(item: MediaItemEntity)
 
+    @Update
+    suspend fun updateAll(items: List<MediaItemEntity>)
+
     @Delete
     suspend fun delete(item: MediaItemEntity)
+
+    @Delete
+    suspend fun deleteAll(items: List<MediaItemEntity>)
 }
 
 @Dao
 interface DocumentDao {
-    @Query("SELECT * FROM documents WHERE isVault = 0 ORDER BY createdAt DESC")
+    @Query("SELECT * FROM documents WHERE isVault = 0 ORDER BY isFavorite DESC, createdAt DESC")
     fun observeAll(): Flow<List<DocumentEntity>>
 
-    @Query("SELECT * FROM documents WHERE isVault = 1 ORDER BY createdAt DESC")
+    @Query("SELECT * FROM documents WHERE isVault = 1 ORDER BY isFavorite DESC, createdAt DESC")
     fun observeVaultDocs(): Flow<List<DocumentEntity>>
 
     @Insert
@@ -38,8 +44,14 @@ interface DocumentDao {
     @Update
     suspend fun update(item: DocumentEntity)
 
+    @Update
+    suspend fun updateAll(items: List<DocumentEntity>)
+
     @Delete
     suspend fun delete(item: DocumentEntity)
+
+    @Delete
+    suspend fun deleteAll(items: List<DocumentEntity>)
 }
 
 @Dao
@@ -91,4 +103,13 @@ interface DownloadDao {
 
     @Update
     suspend fun update(item: DownloadRecordEntity)
+}
+
+@Dao
+interface TagDao {
+    @Query("SELECT * FROM tags ORDER BY name ASC")
+    fun observeAll(): Flow<List<TagEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insert(tag: TagEntity): Long
 }
