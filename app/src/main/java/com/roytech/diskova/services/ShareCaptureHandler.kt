@@ -74,6 +74,7 @@ class ShareCaptureHandler(
         val now = System.currentTimeMillis()
         val size = file.length()
         val name = file.name
+        val category = CategoryRules.detectCategory(resolvedMime, name)
 
         if (isMedia) {
             db.mediaDao().insert(
@@ -85,7 +86,10 @@ class ShareCaptureHandler(
                     kind = if (resolvedMime.startsWith("video/")) "video" else "image",
                     sizeBytes = size,
                     createdAt = now,
-                    isVault = false
+                    isVault = false,
+                    category = category,
+                    tags = "",
+                    isFavorite = false
                 )
             )
         } else {
@@ -96,7 +100,10 @@ class ShareCaptureHandler(
                     mimeType = resolvedMime,
                     sizeBytes = size,
                     createdAt = now,
-                    isVault = false
+                    isVault = false,
+                    category = category,
+                    tags = "",
+                    isFavorite = false
                 )
             )
         }
