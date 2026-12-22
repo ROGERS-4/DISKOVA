@@ -5,8 +5,11 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface MediaDao {
-    @Query("SELECT * FROM media_items ORDER BY createdAt DESC")
+    @Query("SELECT * FROM media_items WHERE isVault = 0 ORDER BY createdAt DESC")
     fun observeAll(): Flow<List<MediaItemEntity>>
+
+    @Query("SELECT * FROM media_items WHERE isVault = 1 ORDER BY createdAt DESC")
+    fun observeVaultMedia(): Flow<List<MediaItemEntity>>
 
     @Query("SELECT * FROM media_items WHERE title LIKE '%'||:q||'%' ORDER BY createdAt DESC")
     fun search(q: String): Flow<List<MediaItemEntity>>
@@ -14,17 +17,26 @@ interface MediaDao {
     @Insert
     suspend fun insert(item: MediaItemEntity): Long
 
+    @Update
+    suspend fun update(item: MediaItemEntity)
+
     @Delete
     suspend fun delete(item: MediaItemEntity)
 }
 
 @Dao
 interface DocumentDao {
-    @Query("SELECT * FROM documents ORDER BY createdAt DESC")
+    @Query("SELECT * FROM documents WHERE isVault = 0 ORDER BY createdAt DESC")
     fun observeAll(): Flow<List<DocumentEntity>>
+
+    @Query("SELECT * FROM documents WHERE isVault = 1 ORDER BY createdAt DESC")
+    fun observeVaultDocs(): Flow<List<DocumentEntity>>
 
     @Insert
     suspend fun insert(item: DocumentEntity): Long
+
+    @Update
+    suspend fun update(item: DocumentEntity)
 
     @Delete
     suspend fun delete(item: DocumentEntity)
