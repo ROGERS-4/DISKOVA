@@ -4,10 +4,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -23,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.roytech.diskova.application.DiskovaApp
 import com.roytech.diskova.ui.components.DiskovaCard
+import com.roytech.diskova.ui.components.DiskovaFooter
 import com.roytech.diskova.ui.components.DiskovaLogo
 import com.roytech.diskova.ui.components.EmptyState
 import com.roytech.diskova.ui.theme.BrilliantWhite
@@ -49,6 +53,7 @@ fun HomeScreen() {
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .padding(16.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -60,15 +65,17 @@ fun HomeScreen() {
             }
         }
 
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(16.dp))
         OutlinedButton(
             onClick = { showSearch = true },
-            modifier = Modifier.fillMaxSize().height(48.dp)
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
         ) {
             Text("SEARCH & STORAGE MANAGER", color = BrilliantWhite)
         }
 
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(20.dp))
         Text("RECENT", color = MetallicSilver, style = MaterialTheme.typography.labelSmall)
         Spacer(Modifier.height(8.dp))
         if (media.isEmpty()) {
@@ -105,5 +112,8 @@ fun HomeScreen() {
                 }
             }
         }
+
+        Spacer(Modifier.height(12.dp))
+        DiskovaFooter()
     }
 }
