@@ -29,6 +29,25 @@ class StorageManager(private val context: Context) {
         }
     }
 
+    fun moveFileToVault(sourcePath: String?): String? {
+        if (sourcePath.isNullOrBlank()) return null
+        return try {
+            val src = File(sourcePath)
+            if (!src.exists()) return null
+            val dest = File(vaultDir(), src.name)
+            if (dest.exists()) dest.delete()
+            if (src.renameTo(dest)) {
+                dest.absolutePath
+            } else {
+                src.copyTo(dest, overwrite = true)
+                src.delete()
+                dest.absolutePath
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     fun queryDisplayName(uri: Uri): String? {
         return try {
             context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
