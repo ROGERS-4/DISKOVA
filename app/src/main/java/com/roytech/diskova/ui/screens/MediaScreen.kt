@@ -1,5 +1,6 @@
 package com.roytech.diskova.ui.screens
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,14 +19,17 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.roytech.diskova.application.DiskovaApp
+import com.roytech.diskova.data.database.MediaItemEntity
 import com.roytech.diskova.ui.components.DiskovaCard
 import com.roytech.diskova.ui.components.EmptyState
 import com.roytech.diskova.ui.theme.BrilliantWhite
@@ -39,11 +43,20 @@ fun MediaScreen() {
     val repo = remember { (ctx.applicationContext as DiskovaApp).repository }
     val scope = rememberCoroutineScope()
     val media by repo.media.observeAll().collectAsStateWithLifecycle(initialValue = emptyList())
+    var playing by remember { mutableStateOf<MediaItemEntity?>(null) }
+
+    val current = playing
+    if (current != null && current.localPath != null) {
+        MediaPlayerScreen(
+            filePath = current.localPath,
+            isVideo = current.kind == "video",
+            onBack = { playing = null }
+        )
+        return
+    }
 
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp)
+        modifier = Modifier.fillMaxSize().padding(16.dp)
     ) {
         Text("MEDIA LIBRARY", color = BrilliantWhite, style = MaterialTheme.typography.headlineMedium)
         Spacer(Modifier.height(12.dp))
@@ -53,7 +66,9 @@ fun MediaScreen() {
         } else {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(media, key = { it.id }) { item ->
-                    DiskovaCard {
+                    DiskovaCard(modifier = Modifier.clickable(enabled = item.localPath != null) {
+                        playing = item
+                    }) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically
@@ -62,7 +77,7 @@ fun MediaScreen() {
                                 Text(item.title, color = BrilliantWhite, style = MaterialTheme.typography.titleMedium)
                                 Spacer(Modifier.height(4.dp))
                                 Text(
-                                    "${item.kind.uppercase()} • ${item.sizeBytes / 1024} KB",
+                                    "${item.kind.uppercase()} • ${item.sizeBytes / 1024} KB • Tap to play",
                                     color = MutedWhite,
                                     style = MaterialTheme.typography.bodyMedium
                                 )
