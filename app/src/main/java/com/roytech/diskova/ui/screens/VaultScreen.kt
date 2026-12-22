@@ -1,5 +1,8 @@
 package com.roytech.diskova.ui.screens
 
+import android.content.Intent
+import android.net.Uri
+import android.webkit.MimeTypeMap
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -37,8 +40,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.roytech.diskova.application.DiskovaApp
+import com.roytech.diskova.data.database.DocumentEntity
 import com.roytech.diskova.data.database.MediaItemEntity
 import com.roytech.diskova.data.database.VaultEntryEntity
 import com.roytech.diskova.storage.VaultCrypto
@@ -79,9 +84,7 @@ fun VaultScreen() {
 
     if (!hasPin) {
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(24.dp),
+            modifier = Modifier.fillMaxSize().padding(24.dp),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -89,7 +92,7 @@ fun VaultScreen() {
             Spacer(Modifier.height(12.dp))
             Text("SET VAULT PIN", color = BrilliantWhite, style = MaterialTheme.typography.headlineMedium)
             Spacer(Modifier.height(8.dp))
-            Text("Vault entries are encrypted on this device.", color = MutedWhite)
+            Text("Vault entries and locked files are protected on this device.", color = MutedWhite)
             Spacer(Modifier.height(16.dp))
             OutlinedTextField(
                 value = pinInput,
@@ -120,9 +123,7 @@ fun VaultScreen() {
 
     if (!unlocked) {
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(24.dp),
+            modifier = Modifier.fillMaxSize().padding(24.dp),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -157,28 +158,38 @@ fun VaultScreen() {
 
     val entries by repo.vault.observeAll().collectAsStateWithLifecycle(initialValue = emptyList())
     val vaultMedia by repo.media.observeVaultMedia().collectAsStateWithLifecycle(initialValue = emptyList())
+    val vaultDocs by repo.documents.observeVaultDocs().collectAsStateWithLifecycle(initialValue = emptyList())
 
     var showDialog by remember { mutableStateOf(false) }
     var title by remember { mutableStateOf("") }
     var body by remember { mutableStateOf("") }
     var url by remember { mutableStateOf("") }
 
+    fun openVaultDoc(doc: DocumentEntity) {
+        val file = File(doc.localPath)
+        if (!file.exists()) return
+        try {
+            val uri: Uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.fileprovider", file)
+            val mime = doc.mimeType ?: MimeTypeMap.getSingleton().getMimeTypeFromExtension(file.extension) ?: "*/*"
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, mime)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            ctx.startActivity(Intent.createChooser(intent, "Open locked document"))
+        } catch (_: Exception) {
+        }
+    }
+
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         floatingActionButton = {
-            FloatingActionButton(
-                onClick = { showDialog = true },
-                containerColor = RoyTechRed
-            ) {
+            FloatingActionButton(onClick = { showDialog = true }, containerColor = RoyTechRed) {
                 Icon(Icons.Filled.Add, contentDescription = "Add", tint = BrilliantWhite)
             }
         }
     ) { padding ->
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .padding(16.dp)
+            modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -197,11 +208,11 @@ fun VaultScreen() {
             }
             Spacer(Modifier.height(12.dp))
 
-            if (entries.isEmpty() && vaultMedia.isEmpty()) {
-                EmptyState("Vault is empty", "Tap + for encrypted notes or lock media from the Media tab.")
+            if (entries.isEmpty() && vaultMedia.isEmpty() && vaultDocs.isEmpty()) {
+                EmptyState("Vault is empty", "Tap + for encrypted notes or lock media/docs from their tabs.")
             } else {
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(vaultMedia, key = { it.id }) { item ->
+                    items(vaultMedia, key = { "vm-${it.id}" }) { item ->
                         DiskovaCard(modifier = Modifier.clickable(enabled = item.localPath != null) {
                             playingVaultMedia = item
                         }) {
@@ -216,19 +227,12 @@ fun VaultScreen() {
                                         style = MaterialTheme.typography.titleMedium
                                     )
                                     Spacer(Modifier.height(4.dp))
-                                    Text(
-                                        "${item.sizeBytes / 1024} KB • Tap to view",
-                                        color = MutedWhite,
-                                        style = MaterialTheme.typography.bodyMedium
-                                    )
+                                    Text("${item.sizeBytes / 1024} KB • Tap to play", color = MutedWhite)
                                 }
                                 IconButton(onClick = {
                                     scope.launch {
                                         item.localPath?.let { p ->
-                                            try {
-                                                val f = File(p)
-                                                if (f.exists()) f.delete()
-                                            } catch (_: Exception) {}
+                                            try { File(p).takeIf { it.exists() }?.delete() } catch (_: Exception) {}
                                         }
                                         repo.media.delete(item)
                                     }
@@ -239,24 +243,43 @@ fun VaultScreen() {
                         }
                     }
 
-                    items(entries, key = { it.id }) { entry ->
-                        DiskovaCard {
+                    items(vaultDocs, key = { "vd-${it.id}" }) { doc ->
+                        DiskovaCard(modifier = Modifier.clickable { openVaultDoc(doc) }) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        entry.title,
+                                        "[LOCKED DOC] ${doc.name}",
                                         color = BrilliantWhite,
                                         style = MaterialTheme.typography.titleMedium
                                     )
                                     Spacer(Modifier.height(4.dp))
-                                    Text(
-                                        VaultCrypto.decrypt(entry.body),
-                                        color = MutedWhite,
-                                        style = MaterialTheme.typography.bodyMedium
-                                    )
+                                    Text("${doc.sizeBytes / 1024} KB • Tap to open", color = MutedWhite)
+                                }
+                                IconButton(onClick = {
+                                    scope.launch {
+                                        try { File(doc.localPath).takeIf { it.exists() }?.delete() } catch (_: Exception) {}
+                                        repo.documents.delete(doc)
+                                    }
+                                }) {
+                                    Icon(Icons.Filled.Delete, contentDescription = "Delete", tint = RoyTechRed)
+                                }
+                            }
+                        }
+                    }
+
+                    items(entries, key = { "ve-${it.id}" }) { entry ->
+                        DiskovaCard {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(entry.title, color = BrilliantWhite, style = MaterialTheme.typography.titleMedium)
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(VaultCrypto.decrypt(entry.body), color = MutedWhite)
                                 }
                                 IconButton(onClick = {
                                     scope.launch { repo.vault.delete(entry) }
@@ -317,10 +340,7 @@ fun VaultScreen() {
                                 )
                             )
                         }
-                        title = ""
-                        body = ""
-                        url = ""
-                        showDialog = false
+                        title = ""; body = ""; url = ""; showDialog = false
                     }) { Text("Save Encrypted") }
                 },
                 dismissButton = {
