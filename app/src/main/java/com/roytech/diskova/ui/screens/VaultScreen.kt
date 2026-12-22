@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FloatingActionButton
@@ -24,6 +25,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,10 +34,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.roytech.diskova.application.DiskovaApp
 import com.roytech.diskova.data.database.VaultEntryEntity
+import com.roytech.diskova.storage.VaultCrypto
+import com.roytech.diskova.storage.VaultPinManager
 import com.roytech.diskova.ui.components.DiskovaCard
 import com.roytech.diskova.ui.components.EmptyState
 import com.roytech.diskova.ui.theme.BrilliantWhite
@@ -48,8 +53,94 @@ fun VaultScreen() {
     val ctx = LocalContext.current
     val repo = remember { (ctx.applicationContext as DiskovaApp).repository }
     val scope = rememberCoroutineScope()
-    val entries by repo.vault.observeAll().collectAsStateWithLifecycle(initialValue = emptyList())
 
+    var unlocked by remember { mutableStateOf(VaultPinManager.isUnlocked) }
+    var hasPin by remember { mutableStateOf(VaultPinManager.hasPin(ctx)) }
+    var pinInput by remember { mutableStateOf("") }
+    var pinError by remember { mutableStateOf<String?>(null) }
+
+    DisposableEffect(Unit) {
+        onDispose { VaultPinManager.lock() }
+    }
+
+    if (!hasPin) {
+        // Set new PIN
+        Column(
+            modifier = Modifier.fillMaxSize().padding(24.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Icon(Icons.Filled.Lock, contentDescription = null, tint = RoyTechRed)
+            Spacer(Modifier.height(12.dp))
+            Text("SET VAULT PIN", color = BrilliantWhite, style = MaterialTheme.typography.headlineMedium)
+            Spacer(Modifier.height(8.dp))
+            Text("Vault entries are encrypted on this device.", color = MutedWhite)
+            Spacer(Modifier.height(16.dp))
+            OutlinedTextField(
+                value = pinInput,
+                onValueChange = { if (it.length <= 6 && it.all { ch -> ch.isDigit() }) pinInput = it },
+                label = { Text("4–6 digit PIN") },
+                visualTransformation = PasswordVisualTransformation(),
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(12.dp))
+            Button(onClick = {
+                if (pinInput.length < 4) {
+                    pinError = "PIN must be at least 4 digits"
+                } else {
+                    VaultPinManager.setPin(ctx, pinInput)
+                    hasPin = true
+                    unlocked = true
+                    pinInput = ""
+                    pinError = null
+                }
+            }) { Text("CREATE VAULT") }
+            if (pinError != null) {
+                Spacer(Modifier.height(8.dp))
+                Text(pinError!!, color = RoyTechRed)
+            }
+        }
+        return
+    }
+
+    if (!unlocked) {
+        // Unlock screen
+        Column(
+            modifier = Modifier.fillMaxSize().padding(24.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Icon(Icons.Filled.Lock, contentDescription = null, tint = RoyTechRed)
+            Spacer(Modifier.height(12.dp))
+            Text("VAULT LOCKED", color = BrilliantWhite, style = MaterialTheme.typography.headlineMedium)
+            Spacer(Modifier.height(16.dp))
+            OutlinedTextField(
+                value = pinInput,
+                onValueChange = { if (it.length <= 6 && it.all { ch -> ch.isDigit() }) pinInput = it },
+                label = { Text("Enter PIN") },
+                visualTransformation = PasswordVisualTransformation(),
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(12.dp))
+            Button(onClick = {
+                if (VaultPinManager.verifyPin(ctx, pinInput)) {
+                    unlocked = true
+                    pinInput = ""
+                    pinError = null
+                } else {
+                    pinError = "Incorrect PIN"
+                }
+            }) { Text("UNLOCK") }
+            if (pinError != null) {
+                Spacer(Modifier.height(8.dp))
+                Text(pinError!!, color = RoyTechRed)
+            }
+        }
+        return
+    }
+
+    // Unlocked view
+    val entries by repo.vault.observeAll().collectAsStateWithLifecycle(initialValue = emptyList())
     var showDialog by remember { mutableStateOf(false) }
     var title by remember { mutableStateOf("") }
     var body by remember { mutableStateOf("") }
@@ -67,16 +158,22 @@ fun VaultScreen() {
         }
     ) { padding ->
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .padding(16.dp)
+            modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp)
         ) {
-            Text("VAULT", color = BrilliantWhite, style = MaterialTheme.typography.headlineMedium)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("VAULT (UNLOCKED)", color = BrilliantWhite, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
+                TextButton(onClick = {
+                    VaultPinManager.lock()
+                    unlocked = false
+                }) { Text("LOCK", color = RoyTechRed) }
+            }
             Spacer(Modifier.height(12.dp))
 
             if (entries.isEmpty()) {
-                EmptyState("Vault is empty", "Tap + to save a note or link.")
+                EmptyState("Vault is empty", "Tap + to save an encrypted note or link.")
             } else {
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(entries, key = { it.id }) { entry ->
@@ -88,7 +185,11 @@ fun VaultScreen() {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(entry.title, color = BrilliantWhite, style = MaterialTheme.typography.titleMedium)
                                     Spacer(Modifier.height(4.dp))
-                                    Text(entry.body, color = MutedWhite, style = MaterialTheme.typography.bodyMedium)
+                                    Text(
+                                        VaultCrypto.decrypt(entry.body),
+                                        color = MutedWhite,
+                                        style = MaterialTheme.typography.bodyMedium
+                                    )
                                 }
                                 IconButton(onClick = {
                                     scope.launch { repo.vault.delete(entry) }
@@ -105,7 +206,7 @@ fun VaultScreen() {
         if (showDialog) {
             AlertDialog(
                 onDismissRequest = { showDialog = false },
-                title = { Text("New Vault Entry") },
+                title = { Text("New Encrypted Entry") },
                 text = {
                     Column {
                         OutlinedTextField(
@@ -118,7 +219,7 @@ fun VaultScreen() {
                         OutlinedTextField(
                             value = body,
                             onValueChange = { body = it },
-                            label = { Text("Text / Note") },
+                            label = { Text("Secret Text") },
                             modifier = Modifier.fillMaxWidth()
                         )
                         Spacer(Modifier.height(8.dp))
@@ -133,24 +234,24 @@ fun VaultScreen() {
                 confirmButton = {
                     Button(onClick = {
                         val t = title.trim().ifBlank { "Untitled" }
-                        val b = body.trim()
-                        val u = url.trim().ifBlank { null }
+                        val rawBody = if (body.isNotBlank()) body.trim() else (url.trim())
+                        val encryptedBody = VaultCrypto.encrypt(rawBody)
                         val now = System.currentTimeMillis()
                         scope.launch {
                             repo.vault.insert(
                                 VaultEntryEntity(
-                                    kind = if (u != null) "link" else "note",
+                                    kind = if (url.isNotBlank()) "link" else "note",
                                     title = t,
-                                    body = if (b.isNotBlank()) b else (u ?: ""),
-                                    url = u,
-                                    category = "general",
+                                    body = encryptedBody,
+                                    url = url.trim().ifBlank { null },
+                                    category = "secret",
                                     createdAt = now,
                                     updatedAt = now
                                 )
                             )
                         }
                         title = ""; body = ""; url = ""; showDialog = false
-                    }) { Text("Save") }
+                    }) { Text("Save Encrypted") }
                 },
                 dismissButton = {
                     TextButton(onClick = { showDialog = false }) { Text("Cancel") }
