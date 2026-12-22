@@ -13,9 +13,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -30,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.roytech.diskova.application.DiskovaApp
 import com.roytech.diskova.data.database.MediaItemEntity
+import com.roytech.diskova.storage.StorageManager
 import com.roytech.diskova.ui.components.DiskovaCard
 import com.roytech.diskova.ui.components.EmptyState
 import com.roytech.diskova.ui.theme.BrilliantWhite
@@ -41,7 +45,9 @@ import kotlinx.coroutines.launch
 fun MediaScreen() {
     val ctx = LocalContext.current
     val repo = remember { (ctx.applicationContext as DiskovaApp).repository }
+    val storage = remember { StorageManager(ctx) }
     val scope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
     val media by repo.media.observeAll().collectAsStateWithLifecycle(initialValue = emptyList())
     var playing by remember { mutableStateOf<MediaItemEntity?>(null) }
 
@@ -56,7 +62,9 @@ fun MediaScreen() {
     }
 
     Column(
-        modifier = Modifier.fillMaxSize().padding(16.dp)
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(16.dp)
     ) {
         Text("MEDIA LIBRARY", color = BrilliantWhite, style = MaterialTheme.typography.headlineMedium)
         Spacer(Modifier.height(12.dp))
@@ -74,7 +82,11 @@ fun MediaScreen() {
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(item.title, color = BrilliantWhite, style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    item.title,
+                                    color = BrilliantWhite,
+                                    style = MaterialTheme.typography.titleMedium
+                                )
                                 Spacer(Modifier.height(4.dp))
                                 Text(
                                     "${item.kind.uppercase()} • ${item.sizeBytes / 1024} KB • Tap to play",
@@ -83,9 +95,43 @@ fun MediaScreen() {
                                 )
                             }
                             IconButton(onClick = {
-                                scope.launch { repo.media.delete(item) }
+                                scope.launch {
+                                    val newPath = storage.moveFileToVault(item.localPath)
+                                    if (newPath != null) {
+                                        repo.media.update(
+                                            item.copy(
+                                                localPath = newPath,
+                                                isVault = true
+                                            )
+                                        )
+                                        snackbarHostState.showSnackbar("Moved to locked Vault")
+                                    } else {
+                                        snackbarHostState.showSnackbar("Could not move file to Vault")
+                                    }
+                                }
                             }) {
-                                Icon(Icons.Filled.Delete, contentDescription = "Delete", tint = RoyTechRed)
+                                Icon(
+                                    Icons.Filled.Lock,
+                                    contentDescription = "Lock in Vault",
+                                    tint = MutedWhite
+                                )
+                            }
+                            IconButton(onClick = {
+                                scope.launch {
+                                    item.localPath?.let { p ->
+                                        try {
+                                            val f = java.io.File(p)
+                                            if (f.exists()) f.delete()
+                                        } catch (_: Exception) {}
+                                    }
+                                    repo.media.delete(item)
+                                }
+                            }) {
+                                Icon(
+                                    Icons.Filled.Delete,
+                                    contentDescription = "Delete",
+                                    tint = RoyTechRed
+                                )
                             }
                         }
                     }
