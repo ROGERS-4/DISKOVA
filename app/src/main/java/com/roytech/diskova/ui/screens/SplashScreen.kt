@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -31,7 +30,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -71,7 +69,6 @@ fun SplashScreen(onFinished: () -> Unit) {
         label = "fileAlpha"
     )
 
-    // Blinking caret
     LaunchedEffect(ready) {
         if (ready) {
             caretVisible = false
@@ -83,9 +80,8 @@ fun SplashScreen(onFinished: () -> Unit) {
         }
     }
 
-    // Typing sequence
     LaunchedEffect(Unit) {
-        delay(400)
+        delay(300)
         drawerOpen = true
         delay(350)
 
@@ -96,9 +92,9 @@ fun SplashScreen(onFinished: () -> Unit) {
                 break
             }
             titleText += ch
-            delay(90)
+            delay(85)
         }
-        if (!skipped) delay(280)
+        if (!skipped) delay(250)
 
         val fullTag = "Everything worth keeping. One place."
         for (ch in fullTag) {
@@ -107,12 +103,12 @@ fun SplashScreen(onFinished: () -> Unit) {
                 break
             }
             tagText += ch
-            delay(35)
+            delay(30)
         }
 
         ready = true
         if (!skipped) {
-            delay(1400)
+            delay(1200)
         }
         onFinished()
     }
@@ -139,7 +135,6 @@ fun SplashScreen(onFinished: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            // Retro Drawer graphic
             Box(
                 modifier = Modifier
                     .size(width = 112.dp, height = 92.dp)
@@ -147,34 +142,27 @@ fun SplashScreen(onFinished: () -> Unit) {
                     .background(CardBlack)
                     .border(2.dp, MetallicSilver.copy(alpha = 0.4f), RoundedCornerShape(18.dp))
             ) {
-                // File popping out
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .padding(bottom = 36.dp)
                         .size(width = 64.dp, height = 30.dp)
                         .alpha(fileAlpha)
-                        .graphicsLayer {
-                            translationY = -14f * fileOffset * 2f
-                        }
+                        .graphicsLayer { translationY = -14f * fileOffset * 2f }
                         .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp))
                         .background(RoyTechRed)
                 )
-                // Drawer front
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .padding(start = 8.dp, end = 8.dp, bottom = 8.dp)
                         .fillMaxWidth()
                         .height(40.dp)
-                        .graphicsLayer {
-                            translationY = 10f * frontOffset * 2f
-                        }
+                        .graphicsLayer { translationY = 10f * frontOffset * 2f }
                         .clip(RoundedCornerShape(10.dp))
                         .background(RoyTechRed),
                     contentAlignment = Alignment.TopCenter
                 ) {
-                    Spacer(Modifier.height(12.dp))
                     Box(
                         modifier = Modifier
                             .padding(top = 12.dp)
@@ -188,7 +176,6 @@ fun SplashScreen(onFinished: () -> Unit) {
 
             Spacer(Modifier.height(40.dp))
 
-            // Typewriter title + caret
             Text(
                 text = titleText,
                 color = BrilliantWhite,
@@ -201,7 +188,6 @@ fun SplashScreen(onFinished: () -> Unit) {
 
             Spacer(Modifier.height(10.dp))
 
-            // Typewriter tagline + blinking caret
             Text(
                 text = if (caretVisible && !ready) "$tagText▌" else tagText,
                 color = MetallicSilver,
@@ -212,7 +198,6 @@ fun SplashScreen(onFinished: () -> Unit) {
 
             Spacer(Modifier.height(48.dp))
 
-            // Bottom button appears when ready
             if (ready) {
                 Button(
                     onClick = onFinished,
@@ -234,7 +219,6 @@ fun SplashScreen(onFinished: () -> Unit) {
             }
         }
 
-        // Subtle brand footer on splash
         Text(
             text = "ROYTECH • V1.0",
             color = MutedWhite.copy(alpha = 0.45f),
