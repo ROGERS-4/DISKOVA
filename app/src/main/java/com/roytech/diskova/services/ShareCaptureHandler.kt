@@ -84,7 +84,8 @@ class ShareCaptureHandler(
                     mimeType = resolvedMime,
                     kind = if (resolvedMime.startsWith("video/")) "video" else "image",
                     sizeBytes = size,
-                    createdAt = now
+                    createdAt = now,
+                    isVault = false
                 )
             )
         } else {
@@ -94,7 +95,8 @@ class ShareCaptureHandler(
                     localPath = file.absolutePath,
                     mimeType = resolvedMime,
                     sizeBytes = size,
-                    createdAt = now
+                    createdAt = now,
+                    isVault = false
                 )
             )
         }
