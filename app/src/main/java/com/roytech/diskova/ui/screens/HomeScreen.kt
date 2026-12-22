@@ -32,6 +32,8 @@ fun HomeScreen() {
     val repo = remember { (ctx.applicationContext as DiskovaApp).repository }
     val media by repo.media.observeAll().collectAsStateWithLifecycle(initialValue = emptyList())
     val reminders by repo.reminders.observeAll().collectAsStateWithLifecycle(initialValue = emptyList())
+    val vaultMedia by repo.media.observeVaultMedia().collectAsStateWithLifecycle(initialValue = emptyList())
+    val vaultEntries by repo.vault.observeAll().collectAsStateWithLifecycle(initialValue = emptyList())
 
     Column(
         modifier = Modifier
@@ -39,7 +41,7 @@ fun HomeScreen() {
             .padding(16.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            DiskovaLogo(Modifier.size(48.dp))
+            DiskovaLogo(Modifier.size(56.dp))
             Spacer(Modifier.width(12.dp))
             Column {
                 Text(
@@ -65,6 +67,18 @@ fun HomeScreen() {
                 media.take(5).forEach { item ->
                     Text(item.title, color = BrilliantWhite)
                 }
+            }
+        }
+
+        Spacer(Modifier.height(20.dp))
+        Text("VAULT", color = MetallicSilver, style = MaterialTheme.typography.labelSmall)
+        Spacer(Modifier.height(8.dp))
+        val totalVault = vaultEntries.size + vaultMedia.size
+        if (totalVault == 0) {
+            EmptyState("Vault empty", "Locked notes and media will appear here.")
+        } else {
+            DiskovaCard {
+                Text("$totalVault locked item(s) inside PIN-protected Vault", color = BrilliantWhite)
             }
         }
 
