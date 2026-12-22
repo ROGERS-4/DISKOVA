@@ -14,9 +14,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         VaultEntryEntity::class,
         ScheduleEntity::class,
         ReminderEntity::class,
-        DownloadRecordEntity::class
+        DownloadRecordEntity::class,
+        TagEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class DiskovaDatabase : RoomDatabase() {
@@ -26,6 +27,7 @@ abstract class DiskovaDatabase : RoomDatabase() {
     abstract fun scheduleDao(): ScheduleDao
     abstract fun reminderDao(): ReminderDao
     abstract fun downloadDao(): DownloadDao
+    abstract fun tagDao(): TagDao
 
     companion object {
         @Volatile
@@ -38,6 +40,18 @@ abstract class DiskovaDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE media_items ADD COLUMN category TEXT NOT NULL DEFAULT 'other'")
+                db.execSQL("ALTER TABLE media_items ADD COLUMN tags TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE media_items ADD COLUMN isFavorite INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE documents ADD COLUMN category TEXT NOT NULL DEFAULT 'other'")
+                db.execSQL("ALTER TABLE documents ADD COLUMN tags TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE documents ADD COLUMN isFavorite INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("CREATE TABLE IF NOT EXISTS tags (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, name TEXT NOT NULL)")
+            }
+        }
+
         fun getInstance(ctx: Context): DiskovaDatabase =
             INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -45,7 +59,7 @@ abstract class DiskovaDatabase : RoomDatabase() {
                     DiskovaDatabase::class.java,
                     "diskova.db"
                 )
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .build()
                     .also { INSTANCE = it }
             }
