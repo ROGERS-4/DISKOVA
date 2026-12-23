@@ -36,7 +36,6 @@
             </intent-filter>
         </activity>
 
-        <!-- Normal Share Target: DISKOVA -->
         <activity
             android:name=".ui.screens.ShareReceiverActivity"
             android:label="DISKOVA"
@@ -93,7 +92,6 @@
             </intent-filter>
         </activity>
 
-        <!-- Direct Share Target: DISKOVA Vault (Locked) -->
         <activity
             android:name=".ui.screens.ShareToVaultActivity"
             android:label="DISKOVA Vault (Locked)"
