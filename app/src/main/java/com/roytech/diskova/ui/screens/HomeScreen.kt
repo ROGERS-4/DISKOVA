@@ -2,6 +2,7 @@ package com.roytech.diskova.ui.screens
 
 import android.Manifest
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -20,6 +21,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -29,7 +31,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -71,6 +72,19 @@ fun HomeScreen(openUpdateOnLaunch: Boolean = false) {
         ActivityResultContracts.RequestPermission()
     ) { }
 
+    val appVersionName = remember {
+        try {
+            ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "unknown"
+        } catch (_: Exception) { "unknown" }
+    }
+    val appVersionCode = remember {
+        try {
+            val info = ctx.packageManager.getPackageInfo(ctx.packageName, 0)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) info.longVersionCode
+            else @Suppress("DEPRECATION") info.versionCode.toLong()
+        } catch (_: Exception) { 0L }
+    }
+
     fun runUpdateCheck(manual: Boolean) {
         scope.launch {
             checking = true
@@ -83,7 +97,7 @@ fun HomeScreen(openUpdateOnLaunch: Boolean = false) {
                     showUpdateDialog = true
                 }
             } else if (manual) {
-                updateStatus = "DISKOVA is up to date"
+                updateStatus = "DISKOVA is up to date (v$appVersionName)"
             }
         }
     }
@@ -124,9 +138,7 @@ fun HomeScreen(openUpdateOnLaunch: Boolean = false) {
         if (update != null) {
             Spacer(Modifier.height(12.dp))
             DiskovaCard(
-                modifier = Modifier.clickable {
-                    showUpdateDialog = true
-                }
+                modifier = Modifier.clickable { showUpdateDialog = true }
             ) {
                 Text(
                     "UPDATE v${update.versionName} AVAILABLE — TAP TO INSTALL",
@@ -211,6 +223,36 @@ fun HomeScreen(openUpdateOnLaunch: Boolean = false) {
             }
         }
 
+        // Version Inspector Card (new in v1.4.0)
+        Spacer(Modifier.height(20.dp))
+        Text("SYSTEM", color = MetallicSilver, style = MaterialTheme.typography.labelSmall)
+        Spacer(Modifier.height(8.dp))
+        DiskovaCard {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        "DISKOVA v$appVersionName",
+                        color = BrilliantWhite,
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    Text(
+                        "Build $appVersionCode • Everything worth keeping",
+                        color = MutedWhite,
+                        style = MaterialTheme.typography.labelSmall
+                    )
+                }
+                TextButton(onClick = {
+                    try {
+                        val i = Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/ROGERS-4/DISKOVA/releases"))
+                        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        ctx.startActivity(i)
+                    } catch (_: Exception) {}
+                }) {
+                    Text("RELEASES", color = RoyTechRed)
+                }
+            }
+        }
+
         Spacer(Modifier.height(12.dp))
         DiskovaFooter()
     }
@@ -218,10 +260,7 @@ fun HomeScreen(openUpdateOnLaunch: Boolean = false) {
     if (showUpdateDialog && pendingUpdate != null) {
         UpdateDialog(
             info = pendingUpdate!!,
-            onDismiss = {
-                showUpdateDialog = false
-                // leave banner visible so user can tap again
-            }
+            onDismiss = { showUpdateDialog = false }
         )
     }
 }
