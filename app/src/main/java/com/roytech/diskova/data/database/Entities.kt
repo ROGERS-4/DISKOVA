@@ -87,3 +87,56 @@ data class TagEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val name: String
 )
+
+// --- KEPT MODULE ---
+
+@Entity(tableName = "contacts")
+data class ContactEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val phone: String? = null,
+    val email: String? = null,
+    val notes: String? = null,
+    val createdAt: Long
+)
+
+@Entity(tableName = "kept_commitments")
+data class KeptCommitmentEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val title: String,
+    val description: String? = null,
+    val category: String, // "I_OWE" | "IM_OWED" | "MYSELF"
+    val contactId: Long? = null,
+    val dueAtMillis: Long? = null,
+    val priority: String = "NORMAL", // "LOW" | "NORMAL" | "HIGH" | "URGENT"
+    val status: String = "ACTIVE", // "ACTIVE" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED" | "ARCHIVED"
+    val notes: String? = null,
+    val rrule: String? = null, // "DAILY" | "WEEKLY" | "MONTHLY" | "YEARLY" | custom RRULE
+    val recurring: Boolean = false,
+    val attachmentMediaId: Long? = null,
+    val attachmentDocId: Long? = null,
+    val attachmentVaultId: Long? = null,
+    val linkedScheduleId: Long? = null,
+    val reminderOffsetMinutes: Int? = null,
+    val reminderType: String? = null, // "NOTIFICATION" | "ALARM"
+    val createdAt: Long,
+    val updatedAt: Long
+)
+
+@Entity(tableName = "kept_occurrences")
+data class KeptOccurrenceEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val commitmentId: Long,
+    val occurrenceAtMillis: Long,
+    val status: String = "ACTIVE", // "ACTIVE" | "COMPLETED" | "CANCELLED"
+    val completedAtMillis: Long? = null
+)
+
+@Entity(tableName = "kept_activity")
+data class KeptActivityEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val commitmentId: Long? = null,
+    val action: String, // "CREATED" | "UPDATED" | "COMPLETED" | "REOPENED" | "RESCHEDULED" | "CANCELLED" | "ARCHIVED" | "DELETED"
+    val detail: String? = null,
+    val timestamp: Long
+)
