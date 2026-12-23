@@ -10,4 +10,8 @@ class DiskovaRepository(db: DiskovaDatabase) {
     val reminders = db.reminderDao()
     val downloads = db.downloadDao()
     val tags = db.tagDao()
+    val contacts = db.contactDao()
+    val keptCommitments = db.keptCommitmentDao()
+    val keptOccurrences = db.keptOccurrenceDao()
+    val keptActivity = db.keptActivityDao()
 }
