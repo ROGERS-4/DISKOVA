@@ -55,6 +55,7 @@ fun HomeScreen() {
     val vaultDocs by repo.documents.observeVaultDocs().collectAsStateWithLifecycle(initialValue = emptyList())
 
     var showSearch by remember { mutableStateOf(false) }
+    var showKept by remember { mutableStateOf(false) }
     var pendingUpdate by remember { mutableStateOf<UpdateInfo?>(null) }
     var updateStatus by remember { mutableStateOf<String?>(null) }
     var checking by remember { mutableStateOf(false) }
@@ -81,6 +82,11 @@ fun HomeScreen() {
         return
     }
 
+    if (showKept) {
+        KeptScreen(onBack = { showKept = false })
+        return
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -102,6 +108,14 @@ fun HomeScreen() {
             modifier = Modifier.fillMaxWidth().height(48.dp)
         ) {
             Text("SEARCH & STORAGE MANAGER", color = BrilliantWhite)
+        }
+
+        Spacer(Modifier.height(8.dp))
+        OutlinedButton(
+            onClick = { showKept = true },
+            modifier = Modifier.fillMaxWidth().height(48.dp)
+        ) {
+            Text("KEPT — COMMITMENTS & CONTACTS", color = BrilliantWhite)
         }
 
         Spacer(Modifier.height(8.dp))
