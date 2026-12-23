@@ -1,5 +1,7 @@
 package com.roytech.diskova.ui.components
 
+import android.content.Context
+import android.content.pm.PackageManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -11,8 +13,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.roytech.diskova.ui.theme.BrilliantWhite
@@ -51,6 +55,24 @@ fun EmptyState(title: String, subtitle: String) {
 
 @Composable
 fun DiskovaFooter(modifier: Modifier = Modifier) {
+    val ctx = LocalContext.current
+    val versionName = remember {
+        try {
+            val pkgInfo = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                ctx.packageManager.getPackageInfo(
+                    ctx.packageName,
+                    PackageManager.PackageInfoFlags.of(0)
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                ctx.packageManager.getPackageInfo(ctx.packageName, 0)
+            }
+            pkgInfo.versionName ?: "1.0"
+        } catch (_: Exception) {
+            "1.0"
+        }
+    }
+
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -58,7 +80,7 @@ fun DiskovaFooter(modifier: Modifier = Modifier) {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
-            text = "DISKOVA BY ROYTECH  •  V1.0",
+            text = "DISKOVA BY ROYTECH  •  V$versionName",
             color = RoyTechRed,
             style = MaterialTheme.typography.labelSmall
         )
