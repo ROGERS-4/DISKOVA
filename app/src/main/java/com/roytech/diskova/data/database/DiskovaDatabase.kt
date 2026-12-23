@@ -15,9 +15,13 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         ScheduleEntity::class,
         ReminderEntity::class,
         DownloadRecordEntity::class,
-        TagEntity::class
+        TagEntity::class,
+        ContactEntity::class,
+        KeptCommitmentEntity::class,
+        KeptOccurrenceEntity::class,
+        KeptActivityEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = false
 )
 abstract class DiskovaDatabase : RoomDatabase() {
@@ -28,6 +32,10 @@ abstract class DiskovaDatabase : RoomDatabase() {
     abstract fun reminderDao(): ReminderDao
     abstract fun downloadDao(): DownloadDao
     abstract fun tagDao(): TagDao
+    abstract fun contactDao(): ContactDao
+    abstract fun keptCommitmentDao(): KeptCommitmentDao
+    abstract fun keptOccurrenceDao(): KeptOccurrenceDao
+    abstract fun keptActivityDao(): KeptActivityDao
 
     companion object {
         @Volatile
@@ -52,6 +60,65 @@ abstract class DiskovaDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS contacts (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        name TEXT NOT NULL,
+                        phone TEXT,
+                        email TEXT,
+                        notes TEXT,
+                        createdAt INTEGER NOT NULL
+                    )
+                """.trimIndent())
+
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS kept_commitments (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        title TEXT NOT NULL,
+                        description TEXT,
+                        category TEXT NOT NULL,
+                        contactId INTEGER,
+                        dueAtMillis INTEGER,
+                        priority TEXT NOT NULL,
+                        status TEXT NOT NULL,
+                        notes TEXT,
+                        rrule TEXT,
+                        recurring INTEGER NOT NULL,
+                        attachmentMediaId INTEGER,
+                        attachmentDocId INTEGER,
+                        attachmentVaultId INTEGER,
+                        linkedScheduleId INTEGER,
+                        reminderOffsetMinutes INTEGER,
+                        reminderType TEXT,
+                        createdAt INTEGER NOT NULL,
+                        updatedAt INTEGER NOT NULL
+                    )
+                """.trimIndent())
+
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS kept_occurrences (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        commitmentId INTEGER NOT NULL,
+                        occurrenceAtMillis INTEGER NOT NULL,
+                        status TEXT NOT NULL,
+                        completedAtMillis INTEGER
+                    )
+                """.trimIndent())
+
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS kept_activity (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        commitmentId INTEGER,
+                        action TEXT NOT NULL,
+                        detail TEXT,
+                        timestamp INTEGER NOT NULL
+                    )
+                """.trimIndent())
+            }
+        }
+
         fun getInstance(ctx: Context): DiskovaDatabase =
             INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -59,7 +126,7 @@ abstract class DiskovaDatabase : RoomDatabase() {
                     DiskovaDatabase::class.java,
                     "diskova.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                     .build()
                     .also { INSTANCE = it }
             }
