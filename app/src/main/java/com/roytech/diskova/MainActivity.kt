@@ -29,14 +29,16 @@ class MainActivity : ComponentActivity() {
             )
         }
 
+        val openUpdate = intent.getBooleanExtra("open_update", false)
+
         setContent {
             DiskovaTheme {
-                var showSplash by remember { mutableStateOf(true) }
+                var showSplash by remember { mutableStateOf(!openUpdate) }
                 Surface(modifier = Modifier.fillMaxSize().background(DeepBlack)) {
                     if (showSplash) {
                         SplashScreen(onFinished = { showSplash = false })
                     } else {
-                        DiskovaNavHost()
+                        DiskovaNavHost(openUpdateOnLaunch = openUpdate)
                     }
                 }
             }
