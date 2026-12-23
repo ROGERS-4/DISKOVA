@@ -1,5 +1,11 @@
 package com.roytech.diskova.ui.screens
 
+import android.Manifest
+import android.content.Intent
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -11,12 +17,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -26,7 +29,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.roytech.diskova.application.DiskovaApp
@@ -43,7 +49,7 @@ import com.roytech.diskova.ui.theme.RoyTechRed
 import kotlinx.coroutines.launch
 
 @Composable
-fun HomeScreen() {
+fun HomeScreen(openUpdateOnLaunch: Boolean = false) {
     val ctx = LocalContext.current
     val repo = remember { (ctx.applicationContext as DiskovaApp).repository }
     val scope = rememberCoroutineScope()
@@ -59,6 +65,11 @@ fun HomeScreen() {
     var pendingUpdate by remember { mutableStateOf<UpdateInfo?>(null) }
     var updateStatus by remember { mutableStateOf<String?>(null) }
     var checking by remember { mutableStateOf(false) }
+    var showUpdateDialog by remember { mutableStateOf(false) }
+
+    val notifLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { }
 
     fun runUpdateCheck(manual: Boolean) {
         scope.launch {
@@ -67,6 +78,10 @@ fun HomeScreen() {
             checking = false
             if (info != null) {
                 pendingUpdate = info
+                UpdateManager.showUpdateNotification(ctx, info)
+                if (openUpdateOnLaunch || manual) {
+                    showUpdateDialog = true
+                }
             } else if (manual) {
                 updateStatus = "DISKOVA is up to date"
             }
@@ -74,6 +89,9 @@ fun HomeScreen() {
     }
 
     LaunchedEffect(Unit) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
         runUpdateCheck(manual = false)
     }
 
@@ -81,7 +99,6 @@ fun HomeScreen() {
         SearchStorageScreen(onBack = { showSearch = false })
         return
     }
-
     if (showKept) {
         KeptScreen(onBack = { showKept = false })
         return
@@ -99,6 +116,30 @@ fun HomeScreen() {
             Column {
                 Text("DISKOVA", color = BrilliantWhite, style = MaterialTheme.typography.headlineMedium)
                 Text("Everything worth keeping. One place.", color = MutedWhite, style = MaterialTheme.typography.labelSmall)
+            }
+        }
+
+        // Update banner
+        val update = pendingUpdate
+        if (update != null) {
+            Spacer(Modifier.height(12.dp))
+            DiskovaCard(
+                modifier = Modifier.clickable {
+                    showUpdateDialog = true
+                }
+            ) {
+                Text(
+                    "UPDATE v${update.versionName} AVAILABLE — TAP TO INSTALL",
+                    color = RoyTechRed,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = FontFamily.Monospace
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    UpdateManager.UPDATE_MESSAGE,
+                    color = BrilliantWhite,
+                    style = MaterialTheme.typography.bodyMedium
+                )
             }
         }
 
@@ -126,6 +167,7 @@ fun HomeScreen() {
         ) {
             Text(if (checking) "CHECKING..." else "CHECK FOR UPDATES", color = BrilliantWhite)
         }
+
         if (updateStatus != null) {
             Spacer(Modifier.height(6.dp))
             Text(updateStatus!!, color = MetallicSilver, style = MaterialTheme.typography.labelSmall)
@@ -173,50 +215,12 @@ fun HomeScreen() {
         DiskovaFooter()
     }
 
-    val update = pendingUpdate
-    if (update != null) {
-        var downloading by remember { mutableStateOf(false) }
-        AlertDialog(
-            onDismissRequest = { if (!downloading) pendingUpdate = null },
-            title = { Text("Update Available: v${update.versionName}") },
-            text = {
-                Column {
-                    Text(update.notes.ifBlank { "A new version of DISKOVA is available." }, color = BrilliantWhite)
-                    if (downloading) {
-                        Spacer(Modifier.height(8.dp))
-                        Text("Downloading APK...", color = MetallicSilver)
-                    }
-                }
-            },
-            confirmButton = {
-                Button(
-                    enabled = !downloading,
-                    onClick = {
-                        scope.launch {
-                            downloading = true
-                            if (!UpdateManager.canInstallPackages(ctx)) {
-                                UpdateManager.openInstallPermissionSettings(ctx)
-                                downloading = false
-                                return@launch
-                            }
-                            val file = UpdateManager.downloadApk(ctx, update.apkUrl, update.versionName)
-                            downloading = false
-                            if (file != null) {
-                                pendingUpdate = null
-                                UpdateManager.installApk(ctx, file)
-                            } else {
-                                updateStatus = "Download failed"
-                                pendingUpdate = null
-                            }
-                        }
-                    }
-                ) { Text("DOWNLOAD & INSTALL") }
-            },
-            dismissButton = {
-                TextButton(
-                    enabled = !downloading,
-                    onClick = { pendingUpdate = null }
-                ) { Text("LATER", color = RoyTechRed) }
+    if (showUpdateDialog && pendingUpdate != null) {
+        UpdateDialog(
+            info = pendingUpdate!!,
+            onDismiss = {
+                showUpdateDialog = false
+                // leave banner visible so user can tap again
             }
         )
     }
