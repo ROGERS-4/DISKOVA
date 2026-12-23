@@ -2,6 +2,7 @@ package com.roytech.diskova.ui.navigation
 
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
@@ -21,7 +22,7 @@ import com.roytech.diskova.ui.screens.ScheduleScreen
 import com.roytech.diskova.ui.screens.VaultScreen
 
 @Composable
-fun DiskovaNavHost() {
+fun DiskovaNavHost(openUpdateOnLaunch: Boolean = false) {
     val nav = rememberNavController()
     val backStack by nav.currentBackStackEntryAsState()
     val current = backStack?.destination?.route
@@ -42,8 +43,8 @@ fun DiskovaNavHost() {
                         icon = { Icon(dest.icon, contentDescription = dest.label) },
                         label = { Text(dest.label) },
                         colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = androidx.compose.material3.MaterialTheme.colorScheme.primary,
-                            selectedTextColor = androidx.compose.material3.MaterialTheme.colorScheme.primary
+                            selectedIconColor = MaterialTheme.colorScheme.primary,
+                            selectedTextColor = MaterialTheme.colorScheme.primary
                         )
                     )
                 }
@@ -55,7 +56,9 @@ fun DiskovaNavHost() {
             startDestination = DiskovaDestination.Home.route,
             modifier = Modifier.padding(padding)
         ) {
-            composable(DiskovaDestination.Home.route) { HomeScreen() }
+            composable(DiskovaDestination.Home.route) {
+                HomeScreen(openUpdateOnLaunch = openUpdateOnLaunch)
+            }
             composable(DiskovaDestination.Media.route) { MediaScreen() }
             composable(DiskovaDestination.Documents.route) { DocumentsScreen() }
             composable(DiskovaDestination.Vault.route) { VaultScreen() }
