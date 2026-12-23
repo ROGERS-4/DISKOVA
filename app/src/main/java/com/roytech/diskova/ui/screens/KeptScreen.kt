@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -43,9 +44,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.roytech.diskova.application.DiskovaApp
 import com.roytech.diskova.data.database.ContactEntity
+import com.roytech.diskova.data.database.KeptActivityEntity
 import com.roytech.diskova.data.database.KeptCommitmentEntity
+import com.roytech.diskova.data.database.KeptOccurrenceEntity
 import com.roytech.diskova.services.KeptEngine
-import com.roytech.diskova.storage.VaultPinManager
 import com.roytech.diskova.ui.components.DiskovaCard
 import com.roytech.diskova.ui.components.DiskovaFooter
 import com.roytech.diskova.ui.components.EmptyState
@@ -99,7 +101,6 @@ fun KeptScreen(onBack: () -> Unit) {
         }
         Spacer(Modifier.height(8.dp))
 
-        // Quick stats strip
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(listOf(
                 "Active: ${stats.active}",
@@ -198,7 +199,6 @@ fun KeptScreen(onBack: () -> Unit) {
         DiskovaFooter()
     }
 
-    // Floating action button for Commitments tab
     if (tabIndex == 1) {
         Box(modifier = Modifier.fillMaxSize()) {
             FloatingActionButton(
@@ -235,24 +235,19 @@ fun KeptScreen(onBack: () -> Unit) {
                     }
 
                     var finalEntity = entity.copy(id = savedId)
-
-                    // Schedule integration
                     val scheduleId = KeptEngine.ensureSchedule(repo, finalEntity)
                     if (scheduleId != null && finalEntity.linkedScheduleId == null) {
                         finalEntity = finalEntity.copy(linkedScheduleId = scheduleId)
                         repo.keptCommitments.update(finalEntity)
                     }
-
-                    // Reminder integration
                     KeptEngine.syncReminder(ctx, repo, finalEntity)
 
-                    // Recurring occurrences
                     if (finalEntity.recurring && finalEntity.dueAtMillis != null) {
                         val nexts = KeptEngine.nextOccurrences(finalEntity.dueAtMillis!!, finalEntity.rrule, 5)
                         nexts.forEach { occAt ->
                             if (repo.keptOccurrences.findOccurrence(finalEntity.id, occAt) == null) {
                                 repo.keptOccurrences.insert(
-                                    com.roytech.diskova.data.database.KeptOccurrenceEntity(
+                                    KeptOccurrenceEntity(
                                         commitmentId = finalEntity.id,
                                         occurrenceAtMillis = occAt,
                                         status = "ACTIVE"
@@ -310,9 +305,9 @@ fun KeptScreen(onBack: () -> Unit) {
 }
 
 @Composable
-private fun KeptDashboard(
+private fun ColumnScope.KeptDashboard(
     commitments: List<KeptCommitmentEntity>,
-    activities: List<com.roytech.diskova.data.database.KeptActivityEntity>,
+    activities: List<KeptActivityEntity>,
     onQuickCreate: () -> Unit,
     onOpenCommitments: () -> Unit
 ) {
@@ -371,7 +366,7 @@ private fun KeptDashboard(
 }
 
 @Composable
-private fun KeptCommitmentsList(
+private fun ColumnScope.KeptCommitmentsList(
     commitments: List<KeptCommitmentEntity>,
     contacts: List<ContactEntity>,
     search: String,
@@ -469,7 +464,7 @@ private fun KeptCommitmentsList(
 }
 
 @Composable
-private fun KeptContactsList(
+private fun ColumnScope.KeptContactsList(
     contacts: List<ContactEntity>,
     commitments: List<KeptCommitmentEntity>,
     onAdd: () -> Unit,
@@ -505,8 +500,8 @@ private fun KeptContactsList(
 }
 
 @Composable
-private fun KeptHistory(
-    activities: List<com.roytech.diskova.data.database.KeptActivityEntity>
+private fun ColumnScope.KeptHistory(
+    activities: List<KeptActivityEntity>
 ) {
     LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
         items(activities) { a ->
@@ -537,7 +532,7 @@ private fun KeptCommitmentDialog(
     var reminderOffset by remember { mutableStateOf((initial?.reminderOffsetMinutes ?: 10).toString()) }
     var reminderType by remember { mutableStateOf(initial?.reminderType ?: "NOTIFICATION") }
     var notes by remember { mutableStateOf(initial?.notes ?: "") }
-    var attachmentChoice by remember { mutableStateOf("NONE") } // NONE / MEDIA / DOC / VAULT
+    var attachmentChoice by remember { mutableStateOf("NONE") }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -566,7 +561,7 @@ private fun KeptCommitmentDialog(
                     }
                 }
                 Spacer(Modifier.height(6.dp))
-                OutlinedTextField(value = dueOffsetMinutes, onValueChange = { dueOffsetMinutes = it.filter { ch -> ch.isDigit() } }, label = { Text("Due in minutes from now (or leave existing)") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = dueOffsetMinutes, onValueChange = { dueOffsetMinutes = it.filter { ch -> ch.isDigit() } }, label = { Text("Due in minutes from now") }, modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(6.dp))
                 OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text("Notes") }, modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(6.dp))
@@ -596,13 +591,6 @@ private fun KeptCommitmentDialog(
                 Row {
                     listOf("NOTIFICATION", "ALARM").forEach { t ->
                         FilterChip(selected = reminderType == t, onClick = { reminderType = t }, label = { Text(t) }, modifier = Modifier.padding(end = 4.dp))
-                    }
-                }
-                Spacer(Modifier.height(6.dp))
-                Text("Attachment type (placeholder ID linking from stored content)", color = MetallicSilver)
-                Row {
-                    listOf("NONE", "MEDIA", "DOC", "VAULT").forEach { a ->
-                        FilterChip(selected = attachmentChoice == a, onClick = { attachmentChoice = a }, label = { Text(a) }, modifier = Modifier.padding(end = 4.dp))
                     }
                 }
             }
